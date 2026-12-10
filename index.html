@@ -1,0 +1,1445 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Sunridge Velocity</title>
+    <meta
+      name="description"
+      content="Huge 3D open-world action sandbox with Downtown skyscrapers, International Airport, Military Base, Space Rocket Launchpad, moving Train, Fighter Jets, Tanks, and 6 weapons."
+    />
+    <meta property="og:title" content="Sunridge Velocity" />
+    <meta
+      property="og:description"
+      content="Huge 3D open-world action sandbox with Downtown skyscrapers, International Airport, Military Base, Space Rocket Launchpad, moving Train, Fighter Jets, Tanks, and 6 weapons."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0c1018" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sunridge" />
+    <link rel="manifest" id="pwaManifestLink" />
+    <link rel="apple-touch-icon" id="appleTouchIcon" sizes="180x180" />
+    <link rel="icon" id="pwaFavicon" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Oxanium:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --hud-bg: rgba(12, 16, 24, 0.86);
+        --hud-bg-hover: rgba(24, 32, 48, 0.94);
+        --hud-border: rgba(255, 255, 255, 0.14);
+        --hud-text: #f8fafc;
+        --hud-muted: #94a3b8;
+        --accent-gold: #f59e0b;
+        --accent-red: #ef4444;
+        --accent-sky: #38bdf8;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #7bbbe8;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: var(--hud-text);
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      #viewport {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+      }
+
+      #viewport canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+        cursor: crosshair;
+      }
+
+      .hud-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 16px;
+      }
+
+      .hud-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .hud-panel {
+        pointer-events: auto;
+        background: var(--hud-bg);
+        border: 1px solid var(--hud-border);
+        border-radius: 12px;
+        padding: 10px 16px;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      }
+
+      .score-cluster {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .brand-block {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .brand-title {
+        font-family: 'Oxanium', sans-serif;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--hud-text);
+        white-space: nowrap;
+      }
+
+      .camera-meta {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--hud-muted);
+        white-space: nowrap;
+      }
+
+      .divider-v {
+        width: 1px;
+        height: 28px;
+        background: rgba(255, 255, 255, 0.14);
+      }
+
+      .coin-readout {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .coin-icon {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 32% 32%, #fef08a, #f59e0b 65%, #b45309);
+        border: 2px solid #fde047;
+        box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+        flex-shrink: 0;
+      }
+
+      .coin-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+      }
+
+      .coin-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--hud-muted);
+      }
+
+      .coin-value {
+        font-family: 'Oxanium', sans-serif;
+        font-size: 20px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: #fde047;
+        white-space: nowrap;
+      }
+
+      .wanted-block {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+        gap: 2px;
+      }
+
+      .wanted-stars {
+        font-size: 17px;
+        letter-spacing: 3px;
+        color: rgba(255, 255, 255, 0.2);
+        white-space: nowrap;
+      }
+
+      .wanted-stars .star.active {
+        color: #facc15;
+        text-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
+      }
+
+      .wanted-stars.alert .star.active {
+        color: #ef4444;
+        text-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+      }
+
+      .actions-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .hud-btn {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 8px 13px;
+        border-radius: 10px;
+        border: 1px solid var(--hud-border);
+        background: var(--hud-bg);
+        color: var(--hud-text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 140ms ease, transform 120ms ease, border-color 140ms ease;
+      }
+
+      .hud-btn:hover {
+        background: var(--hud-bg-hover);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+
+      .hud-btn:active {
+        transform: scale(0.97);
+      }
+
+      .hud-btn:focus-visible {
+        outline: 2px solid var(--accent-sky);
+        outline-offset: 2px;
+      }
+
+      .hud-btn.active {
+        background: rgba(56, 189, 248, 0.22);
+        border-color: rgba(56, 189, 248, 0.55);
+        color: #e0f2fe;
+      }
+
+      .hud-btn.radio-on {
+        background: rgba(245, 158, 11, 0.2);
+        border-color: rgba(245, 158, 11, 0.55);
+        color: #fef08a;
+      }
+
+      .hud-btn.install-btn {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(245, 158, 11, 0.26));
+        border-color: rgba(56, 189, 248, 0.72);
+        color: #f0f9ff;
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.38), inset 0 0 12px rgba(245, 158, 11, 0.16);
+      }
+
+      .hud-btn.install-btn:hover {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.48), rgba(245, 158, 11, 0.38));
+        border-color: #fde047;
+        box-shadow: 0 0 24px rgba(56, 189, 248, 0.55), 0 0 12px rgba(245, 158, 11, 0.35);
+      }
+
+      .hud-btn.install-btn.hidden {
+        display: none;
+      }
+
+      .kbd-hint {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.12);
+        font-family: 'Oxanium', sans-serif;
+        font-size: 11px;
+        color: #e2e8f0;
+      }
+
+      .hud-bottom {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      /* GTA-style Circular Minimap (Bottom-Left) */
+      .minimap-wrap {
+        pointer-events: auto;
+        position: relative;
+        width: 152px;
+        height: 152px;
+        border-radius: 50%;
+        padding: 4px;
+        background: var(--hud-bg);
+        border: 2px solid rgba(255, 255, 255, 0.24);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+        flex-shrink: 0;
+      }
+
+      #minimapCanvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+      }
+
+      .minimap-north {
+        position: absolute;
+        top: -9px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #0f172a;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-family: 'Oxanium', sans-serif;
+        font-size: 10px;
+        font-weight: 700;
+        color: #f8fafc;
+      }
+
+      .controls-legend {
+        pointer-events: auto;
+        background: var(--hud-bg);
+        border: 1px solid var(--hud-border);
+        border-radius: 10px;
+        padding: 8px 14px;
+        font-size: 12px;
+        color: var(--hud-muted);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 4px;
+      }
+
+      .legend-sep {
+        color: rgba(255, 255, 255, 0.25);
+      }
+
+      /* Speedometer Cluster (Bottom-Right) */
+      .speed-cluster {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 184px;
+      }
+
+      .speed-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .speed-number {
+        font-family: 'Oxanium', sans-serif;
+        font-size: 38px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+
+      .speed-unit {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--hud-muted);
+        letter-spacing: 0.06em;
+      }
+
+      .speed-bar-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+      }
+
+      .speed-bar-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #38bdf8 0%, #f59e0b 70%, #ef4444 100%);
+        transition: width 60ms linear;
+      }
+
+      .drive-state {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--hud-muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 16px;
+      }
+
+      .drive-state .state-tag {
+        color: var(--accent-gold);
+      }
+
+      /* Contextual Action Prompt (Enter Vehicle) */
+      .context-prompt {
+        position: fixed;
+        bottom: 132px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 15;
+        background: rgba(12, 16, 24, 0.94);
+        border: 1px solid rgba(56, 189, 248, 0.72);
+        border-radius: 10px;
+        padding: 10px 18px;
+        font-family: 'Oxanium', sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: #f0f9ff;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+        display: none;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+        pointer-events: auto;
+        cursor: pointer;
+      }
+
+      .context-prompt.show {
+        display: inline-flex;
+      }
+
+      .context-prompt:hover {
+        background: rgba(24, 34, 52, 0.96);
+        border-color: #38bdf8;
+      }
+
+      /* On-Foot Weapon Selector Bar (1-6) */
+      .weapon-bar {
+        position: fixed;
+        bottom: 64px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 13;
+        display: none;
+        align-items: center;
+        gap: 4px;
+        max-width: 96vw;
+        overflow-x: auto;
+        background: rgba(12, 16, 24, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 11px;
+        padding: 5px;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+        pointer-events: auto;
+      }
+
+      .weapon-bar.visible {
+        display: flex;
+      }
+
+      .weapon-slot {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--hud-muted);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+      }
+
+      .weapon-slot:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #f8fafc;
+      }
+
+      .weapon-slot.active {
+        background: rgba(56, 189, 248, 0.2);
+        border-color: rgba(56, 189, 248, 0.6);
+        color: #f0f9ff;
+      }
+
+      /* Fighter Jet Missile Lock-On HUD Indicator */
+      .lockon-hud {
+        position: fixed;
+        width: 48px;
+        height: 48px;
+        margin: -24px 0 0 -24px;
+        border: 2px solid #ef4444;
+        border-radius: 6px;
+        pointer-events: none;
+        z-index: 9;
+        display: none;
+        box-shadow: 0 0 14px rgba(239, 68, 68, 0.7);
+      }
+
+      .lockon-hud::after {
+        content: 'LOCK';
+        position: absolute;
+        top: -16px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: 'Oxanium', sans-serif;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fca5a5;
+        letter-spacing: 0.08em;
+      }
+
+      @media (max-width: 900px) {
+        .weapon-bar {
+          bottom: 94px;
+        }
+        .context-prompt {
+          bottom: 146px;
+        }
+      }
+
+      /* Mobile / On-Screen Touch Controls */
+      .touch-controls {
+        position: fixed;
+        inset: auto 0 14px 0;
+        z-index: 12;
+        display: none;
+        justify-content: space-between;
+        align-items: flex-end;
+        padding: 0 14px;
+        pointer-events: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+
+      .touch-controls.visible {
+        display: flex;
+      }
+
+      .touch-group {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .touch-right {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+      }
+
+      .touch-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      /* Left Virtual Analog Joystick + Directional Arrows */
+      .touch-joystick {
+        position: relative;
+        width: 128px;
+        height: 128px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.24);
+        background: radial-gradient(circle at center, rgba(30, 41, 59, 0.72) 0%, rgba(12, 16, 24, 0.86) 100%);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+        touch-action: none;
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .touch-joystick.active {
+        border-color: rgba(56, 189, 248, 0.65);
+      }
+
+      .joy-arrow {
+        position: absolute;
+        font-size: 11px;
+        font-weight: 700;
+        color: rgba(226, 232, 240, 0.55);
+        pointer-events: none;
+        line-height: 1;
+      }
+
+      .joy-arrow.up { top: 8px; left: 50%; transform: translateX(-50%); }
+      .joy-arrow.down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+      .joy-arrow.left { left: 10px; top: 50%; transform: translateY(-50%); }
+      .joy-arrow.right { right: 10px; top: 50%; transform: translateY(-50%); }
+
+      .touch-joy-thumb {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: linear-gradient(145deg, rgba(56, 189, 248, 0.85), rgba(14, 165, 233, 0.62));
+        border: 2px solid rgba(255, 255, 255, 0.75);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+        transform: translate(0px, 0px);
+        transition: transform 60ms ease-out;
+      }
+
+      .touch-joystick.active .touch-joy-thumb {
+        transition: none;
+      }
+
+      .touch-btn {
+        width: 58px;
+        height: 56px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(12, 16, 24, 0.84);
+        color: #f8fafc;
+        font-family: 'Oxanium', sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+        transition: transform 70ms ease, background-color 70ms ease;
+      }
+
+      .touch-btn.pedal {
+        width: 72px;
+        height: 68px;
+        font-size: 16px;
+      }
+
+      .touch-btn.drift {
+        width: 60px;
+        height: 54px;
+        font-size: 11px;
+        border-color: rgba(245, 158, 11, 0.5);
+        color: #fde68a;
+      }
+
+      .touch-btn.enter {
+        width: 60px;
+        height: 54px;
+        font-size: 12px;
+        border-color: rgba(56, 189, 248, 0.45);
+        color: #e0f2fe;
+      }
+
+      .touch-btn.enter.highlight {
+        border-color: #facc15;
+        background: rgba(245, 158, 11, 0.28);
+        color: #fef08a;
+      }
+
+      .touch-btn.fire {
+        width: 68px;
+        height: 68px;
+        font-size: 13px;
+        border-color: rgba(239, 68, 68, 0.65);
+        background: rgba(127, 29, 29, 0.52);
+        color: #fecaca;
+      }
+
+      .touch-btn.flight-alt {
+        width: 56px;
+        height: 54px;
+        font-size: 12px;
+        border-color: rgba(56, 189, 248, 0.55);
+        color: #bae6fd;
+      }
+
+      .touch-btn.gas {
+        width: 76px;
+        border-color: rgba(34, 197, 94, 0.55);
+        background: rgba(20, 83, 45, 0.48);
+      }
+
+      .touch-btn.brake {
+        border-color: rgba(239, 68, 68, 0.5);
+        background: rgba(127, 29, 29, 0.4);
+      }
+
+      .touch-btn.pressed {
+        transform: scale(0.93);
+        background: rgba(56, 189, 248, 0.42);
+      }
+
+      .touch-btn.drift.pressed {
+        background: rgba(245, 158, 11, 0.45);
+      }
+
+      .touch-btn.enter.pressed {
+        background: rgba(56, 189, 248, 0.5);
+      }
+
+      .touch-btn.brake.pressed,
+      .touch-btn.fire.pressed {
+        background: rgba(239, 68, 68, 0.52);
+      }
+
+      .touch-btn.gas.pressed {
+        background: rgba(34, 197, 94, 0.52);
+      }
+
+      .touch-sub {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--hud-muted);
+      }
+
+      /* Vehicle Spawner Menu ('V' Key) */
+      .spawner-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 24;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(8, 12, 20, 0.56);
+        padding: 16px;
+      }
+
+      .spawner-overlay.open {
+        display: flex;
+      }
+
+      .spawner-panel {
+        width: min(780px, 95vw);
+        max-height: 90vh;
+        overflow-y: auto;
+        background: rgba(12, 16, 24, 0.96);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 14px;
+        padding: 18px;
+        box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+      }
+
+      .spawner-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .spawner-title {
+        font-family: 'Oxanium', sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: #f8fafc;
+      }
+
+      .spawner-sub {
+        font-size: 12px;
+        color: var(--hud-muted);
+        margin-top: 2px;
+      }
+
+      .spawner-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      @media (max-width: 760px) {
+        .spawner-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .spawner-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(24, 32, 48, 0.72);
+        color: #f8fafc;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+      }
+
+      .spawner-card:hover {
+        background: rgba(56, 189, 248, 0.18);
+        border-color: rgba(56, 189, 248, 0.55);
+      }
+
+      .spawner-card:active {
+        transform: scale(0.98);
+      }
+
+      .spawner-card-name {
+        font-family: 'Oxanium', sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .spawner-card-meta {
+        font-size: 11px;
+        color: var(--hud-muted);
+        margin-top: 2px;
+      }
+
+      @media (max-width: 540px) {
+        .spawner-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Victory Banner */
+      .victory-banner {
+        position: fixed;
+        top: 84px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-12px);
+        z-index: 15;
+        background: rgba(12, 16, 24, 0.94);
+        border: 1px solid rgba(245, 158, 11, 0.55);
+        border-radius: 14px;
+        padding: 16px 22px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 200ms ease, transform 200ms ease;
+      }
+
+      .victory-banner.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+        pointer-events: auto;
+      }
+
+      .victory-title {
+        font-family: 'Oxanium', sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: #fde047;
+      }
+
+      .victory-sub {
+        font-size: 13px;
+        color: #cbd5e1;
+        margin-top: 2px;
+      }
+
+      .fallback-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        padding: 24px;
+        text-align: center;
+      }
+
+      .fallback-card {
+        max-width: 420px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 14px;
+        padding: 24px;
+      }
+
+      /* Install Guide Modal */
+      .install-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 28;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(8, 12, 20, 0.68);
+        padding: 16px;
+      }
+
+      .install-overlay.open {
+        display: flex;
+      }
+
+      .install-modal {
+        width: min(420px, 94vw);
+        background: rgba(12, 16, 24, 0.97);
+        border: 1px solid rgba(56, 189, 248, 0.38);
+        border-radius: 16px;
+        padding: 22px;
+        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62);
+      }
+
+      .install-modal-head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+
+      .install-modal-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 13px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        flex-shrink: 0;
+        background: #0c1018;
+      }
+
+      .install-modal-title {
+        font-family: 'Oxanium', sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: #f8fafc;
+      }
+
+      .install-modal-sub {
+        font-size: 12px;
+        color: var(--hud-muted);
+        margin-top: 3px;
+        line-height: 1.4;
+      }
+
+      .install-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+
+      .install-step {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 11px 13px;
+        border-radius: 11px;
+        background: rgba(24, 32, 48, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .install-step-num {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: rgba(56, 189, 248, 0.22);
+        border: 1px solid rgba(56, 189, 248, 0.5);
+        color: #7dd3fc;
+        font-family: 'Oxanium', sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .install-step-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #f8fafc;
+      }
+
+      .install-step-desc {
+        font-size: 12px;
+        color: #cbd5e1;
+        margin-top: 2px;
+        line-height: 1.4;
+      }
+
+      .install-modal-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      @media (max-width: 1024px) {
+        .controls-legend {
+          display: none;
+        }
+      }
+
+      body.touch-active .minimap-wrap,
+      body.touch-active .speed-cluster {
+        margin-bottom: 146px;
+      }
+
+      body.touch-active .weapon-bar {
+        bottom: 162px;
+      }
+
+      body.touch-active .context-prompt {
+        bottom: 214px;
+      }
+
+      @media (max-width: 900px) {
+        .hud-layer {
+          padding: 10px;
+        }
+        .minimap-wrap {
+          width: 96px;
+          height: 96px;
+          margin-bottom: 146px;
+        }
+        .speed-cluster {
+          min-width: 124px;
+          padding: 7px 10px;
+          margin-bottom: 146px;
+        }
+        .speed-number {
+          font-size: 24px;
+        }
+        .weapon-bar {
+          bottom: 158px;
+        }
+        .context-prompt {
+          bottom: 210px;
+        }
+      }
+
+      @media (max-height: 520px) {
+        .touch-joystick {
+          width: 106px;
+          height: 106px;
+        }
+        .touch-joy-thumb {
+          width: 44px;
+          height: 44px;
+        }
+        .touch-btn {
+          width: 50px;
+          height: 48px;
+          font-size: 11px;
+        }
+        .touch-btn.pedal {
+          width: 64px;
+          height: 56px;
+        }
+        .touch-btn.gas {
+          width: 68px;
+        }
+        .touch-btn.fire {
+          width: 58px;
+          height: 56px;
+        }
+        .touch-btn.drift,
+        .touch-btn.enter,
+        .touch-btn.flight-alt {
+          width: 52px;
+          height: 46px;
+        }
+        body.touch-active .minimap-wrap,
+        .minimap-wrap {
+          width: 82px;
+          height: 82px;
+          margin-bottom: 118px;
+        }
+        body.touch-active .speed-cluster,
+        .speed-cluster {
+          margin-bottom: 118px;
+        }
+        body.touch-active .weapon-bar,
+        .weapon-bar {
+          bottom: 124px;
+        }
+        body.touch-active .context-prompt,
+        .context-prompt {
+          bottom: 172px;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .brand-block,
+        .divider-v.brand-div {
+          display: none;
+        }
+        .hud-btn {
+          min-height: 36px;
+          padding: 5px 9px;
+          font-size: 11px;
+        }
+        .kbd-hint {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .hud-btn,
+        .victory-banner,
+        .speed-bar-fill {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="viewport" aria-label="3D open-world driving game canvas"></div>
+
+    <div class="hud-layer">
+      <div class="hud-top">
+        <div class="hud-panel score-cluster">
+          <div class="brand-block">
+            <span class="brand-title">Sunridge Velocity</span>
+            <span class="camera-meta" id="cameraLabel">Chase Camera</span>
+          </div>
+          <div class="divider-v brand-div" aria-hidden="true"></div>
+          <div class="coin-readout">
+            <div class="coin-icon" aria-hidden="true"></div>
+            <div class="coin-text">
+              <span class="coin-label">Coins</span>
+              <span class="coin-value" id="coinScore">0 / 20</span>
+            </div>
+          </div>
+          <div class="divider-v" aria-hidden="true"></div>
+          <div class="wanted-block">
+            <span class="coin-label">Wanted</span>
+            <div class="wanted-stars" id="wantedStars" aria-label="Wanted level 0 of 3">
+              <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions-bar">
+          <button type="button" class="hud-btn install-btn" id="installBtn" title="Install Sunridge Velocity onto your device">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span id="installBtnLabel">Install Game</span>
+          </button>
+          <button type="button" class="hud-btn" id="spawnMenuBtn" title="Open Vehicle Spawner (V)">
+            <span>Spawn</span>
+            <span class="kbd-hint">V</span>
+          </button>
+          <button type="button" class="hud-btn" id="modeBtn" title="Exit or Enter Nearest Vehicle (F)">
+            <span id="modeBtnLabel">On Foot</span>
+            <span class="kbd-hint">F</span>
+          </button>
+          <button type="button" class="hud-btn" id="cameraBtn" title="Switch camera view (C)">
+            <span>Camera</span>
+            <span class="kbd-hint">C</span>
+          </button>
+          <button type="button" class="hud-btn" id="radioBtn" title="Cycle Car Radio station (Q)">
+            <span id="radioLabel">Radio: Off</span>
+            <span class="kbd-hint">Q</span>
+          </button>
+          <button type="button" class="hud-btn" id="resetBtn" title="Reset vehicle upright (R)">
+            <span>Reset</span>
+            <span class="kbd-hint">R</span>
+          </button>
+          <button type="button" class="hud-btn" id="billboardPhotoBtn" title="Choose a custom photo for the 3D Skyscraper & Airport Billboards">
+            <span id="billboardPhotoLabel">Set Billboard Photo</span>
+          </button>
+          <input type="file" id="billboardFileInput" accept="image/*" style="display: none" />
+          <button type="button" class="hud-btn" id="qualityBtn" title="Toggle Graphics Quality (Low / High)">
+            <span id="qualityLabel">Graphics: Low</span>
+          </button>
+          <button type="button" class="hud-btn" id="touchToggleBtn" title="Toggle on-screen touch buttons">
+            <span>Touch</span>
+          </button>
+          <button type="button" class="hud-btn" id="soundBtn" title="Mute or unmute game audio">
+            <span>SFX: On</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="minimap-wrap" aria-label="City radar minimap">
+          <span class="minimap-north">N</span>
+          <canvas id="minimapCanvas" width="160" height="160"></canvas>
+        </div>
+
+        <div class="controls-legend" id="controlsLegend" aria-label="Controls guide">
+          <span><span class="kbd-hint">WASD</span> Drive</span>
+          <span class="legend-sep" aria-hidden="true">·</span>
+          <span><span class="kbd-hint">Space</span> Drift</span>
+          <span class="legend-sep" aria-hidden="true">·</span>
+          <span><span class="kbd-hint">F</span> Exit / Enter</span>
+          <span class="legend-sep" aria-hidden="true">·</span>
+          <span><span class="kbd-hint">V</span> Spawn</span>
+          <span class="legend-sep" aria-hidden="true">·</span>
+          <span><span class="kbd-hint">C</span> Cam</span>
+          <span class="legend-sep" aria-hidden="true">·</span>
+          <span><span class="kbd-hint">R</span> Reset</span>
+        </div>
+
+        <div class="hud-panel speed-cluster">
+          <div class="speed-row">
+            <span class="speed-number" id="speedValue">0</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+          <div class="speed-bar-track" aria-hidden="true">
+            <div class="speed-bar-fill" id="speedBar"></div>
+          </div>
+          <div class="drive-state">
+            <span id="gearReadout">Drive</span>
+            <span class="state-tag" id="statusReadout"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lockon-hud" id="lockonHud" aria-hidden="true"></div>
+
+    <div class="weapon-bar" id="weaponBar" role="toolbar" aria-label="On-foot weapon selector">
+      <button type="button" class="weapon-slot" data-weapon="fist">
+        <span class="kbd-hint">1</span>
+        <span>Fist</span>
+      </button>
+      <button type="button" class="weapon-slot active" data-weapon="pistol">
+        <span class="kbd-hint">2</span>
+        <span>Pistol</span>
+      </button>
+      <button type="button" class="weapon-slot" data-weapon="rifle">
+        <span class="kbd-hint">3</span>
+        <span>Assault Rifle</span>
+      </button>
+      <button type="button" class="weapon-slot" data-weapon="sniper">
+        <span class="kbd-hint">4</span>
+        <span>Sniper Rifle</span>
+      </button>
+      <button type="button" class="weapon-slot" data-weapon="minigun">
+        <span class="kbd-hint">5</span>
+        <span>Minigun</span>
+      </button>
+      <button type="button" class="weapon-slot" data-weapon="rocket">
+        <span class="kbd-hint">6</span>
+        <span>Rocket</span>
+      </button>
+    </div>
+
+    <button type="button" class="context-prompt" id="contextPrompt" aria-live="polite">
+      Press <span class="kbd-hint">F</span> to Enter Sports Car
+    </button>
+
+    <div class="spawner-overlay" id="spawnerOverlay" role="dialog" aria-modal="true" aria-label="Vehicle Spawner Menu">
+      <div class="spawner-panel">
+        <div class="spawner-header">
+          <div>
+            <div class="spawner-title">Vehicle Spawner</div>
+            <div class="spawner-sub">Click a vehicle or press 1–9 to deploy it ahead of you (Train joins Railway Loop)</div>
+          </div>
+          <button type="button" class="hud-btn" id="closeSpawnerBtn">
+            <span>Close</span>
+            <span class="kbd-hint">V</span>
+          </button>
+        </div>
+        <div class="spawner-grid">
+          <button type="button" class="spawner-card" data-spawn-type="fighter">
+            <div>
+              <div class="spawner-card-name">Fighter Jet</div>
+              <div class="spawner-card-meta">Guns (Click) · Lock-On Missiles (Space)</div>
+            </div>
+            <span class="kbd-hint">1</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="rocket">
+            <div>
+              <div class="spawner-card-name">Space Rocket</div>
+              <div class="spawner-card-meta">Hold E to Blast into Outer Space</div>
+            </div>
+            <span class="kbd-hint">2</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="train">
+            <div>
+              <div class="spawner-card-name">Locomotive Train</div>
+              <div class="spawner-card-meta">W/S Rail Throttle · Space Air Horn</div>
+            </div>
+            <span class="kbd-hint">3</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="tank">
+            <div>
+              <div class="spawner-card-name">Battle Tank</div>
+              <div class="spawner-card-meta">Rotating turret · Click or Space Fires</div>
+            </div>
+            <span class="kbd-hint">4</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="airplane">
+            <div>
+              <div class="spawner-card-name">Airplane</div>
+              <div class="spawner-card-meta">W/S Throttle · Up/Down or E/Q Pitch</div>
+            </div>
+            <span class="kbd-hint">5</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="helicopter">
+            <div>
+              <div class="spawner-card-name">Helicopter</div>
+              <div class="spawner-card-meta">E Climb · Q Descend · WASD Fly</div>
+            </div>
+            <span class="kbd-hint">6</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="car">
+            <div>
+              <div class="spawner-card-name">Sports Car</div>
+              <div class="spawner-card-meta">Fast drift coupe · WASD + Space</div>
+            </div>
+            <span class="kbd-hint">7</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="motorcycle">
+            <div>
+              <div class="spawner-card-name">Motorcycle</div>
+              <div class="spawner-card-meta">High-speed lean · Lane splitter</div>
+            </div>
+            <span class="kbd-hint">8</span>
+          </button>
+          <button type="button" class="spawner-card" data-spawn-type="bicycle">
+            <div>
+              <div class="spawner-card-name">Bicycle</div>
+              <div class="spawner-card-meta">Agile sidewalks · Space Bunny-Hop</div>
+            </div>
+            <span class="kbd-hint">9</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="touch-controls" id="touchControls" aria-label="On-screen driving and combat controls">
+      <div class="touch-group">
+        <div class="touch-joystick" id="touchJoystick" role="slider" aria-label="Movement and Steering Joystick">
+          <span class="joy-arrow up">▲</span>
+          <span class="joy-arrow down">▼</span>
+          <span class="joy-arrow left">◀</span>
+          <span class="joy-arrow right">▶</span>
+          <div class="touch-joy-thumb" id="touchJoyThumb"></div>
+        </div>
+      </div>
+      <div class="touch-group touch-right">
+        <div class="touch-row">
+          <button type="button" class="touch-btn flight-alt" id="touchDescendBtn" data-control="descend" aria-label="Fly Down or Pitch Down" style="display: none">
+            <span>DN</span>
+            <span class="touch-sub">Fly Dn</span>
+          </button>
+          <button type="button" class="touch-btn flight-alt" id="touchClimbBtn" data-control="climb" aria-label="Fly Up or Pitch Up" style="display: none">
+            <span>UP</span>
+            <span class="touch-sub">Fly Up</span>
+          </button>
+          <button type="button" class="touch-btn drift" id="touchDriftBtn" data-control="drift" aria-label="Jump, Drift, or Missile">
+            <span id="touchDriftLabel">DRIFT</span>
+            <span class="touch-sub" id="touchDriftSub">Space</span>
+          </button>
+          <button type="button" class="touch-btn enter" id="touchEnterBtn" data-control="enter" aria-label="Enter or Exit Vehicle">
+            <span>F</span>
+            <span class="touch-sub" id="touchEnterLabel">EXIT</span>
+          </button>
+        </div>
+        <div class="touch-row">
+          <button type="button" class="touch-btn fire" id="touchFireBtn" data-control="fire" aria-label="Shoot or Attack" style="display: none">
+            <span id="touchFireLabel">SHOOT</span>
+            <span class="touch-sub">Attack</span>
+          </button>
+          <button type="button" class="touch-btn pedal brake" data-control="brake" aria-label="Brake or Reverse">
+            <span>▼</span>
+            <span class="touch-sub">Brake</span>
+          </button>
+          <button type="button" class="touch-btn pedal gas" data-control="gas" aria-label="Accelerate or Move Forward">
+            <span>▲</span>
+            <span class="touch-sub">Go</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="victory-banner" id="victoryBanner" role="status" aria-live="polite">
+      <div>
+        <div class="victory-title">All 20 Coins Collected!</div>
+        <div class="victory-sub" id="victoryTime">Completed in 0.0s</div>
+      </div>
+      <button type="button" class="hud-btn active" id="respawnCoinsBtn">Respawn Coins</button>
+    </div>
+
+    <div class="fallback-overlay" id="fallbackOverlay">
+      <div class="fallback-card">
+        <h2 style="font-family: 'Oxanium', sans-serif; font-size: 20px; margin-bottom: 8px">
+          3D Viewport Unavailable
+        </h2>
+        <p style="font-size: 14px; color: #cbd5e1; line-height: 1.5; margin-bottom: 16px">
+          WebGL rendering was interrupted or is not supported in this browser. Reload to restore the
+          3D city action experience.
+        </p>
+        <button type="button" class="hud-btn active" id="reloadGameBtn">Reload Game</button>
+      </div>
+    </div>
+
+    <div class="install-overlay" id="installGuideOverlay" role="dialog" aria-modal="true" aria-label="Install Sunridge Velocity Guide">
+      <div class="install-modal">
+        <div class="install-modal-head">
+          <img class="install-modal-icon" id="installGuideIcon" alt="Sunridge Velocity icon" />
+          <div>
+            <div class="install-modal-title">Install Sunridge Velocity</div>
+            <div class="install-modal-sub" id="installGuideSub">
+              Add this game to your home screen for fullscreen native play and fast offline loading.
+            </div>
+          </div>
+        </div>
+        <div class="install-steps">
+          <div class="install-step">
+            <span class="install-step-num">1</span>
+            <div>
+              <div class="install-step-title" id="installStep1Title">Tap Share or Browser Menu</div>
+              <div class="install-step-desc" id="installStep1Desc">
+                Open your browser's Share button or menu icon (⋮) in the toolbar.
+              </div>
+            </div>
+          </div>
+          <div class="install-step">
+            <span class="install-step-num">2</span>
+            <div>
+              <div class="install-step-title" id="installStep2Title">Tap "Add to Home Screen"</div>
+              <div class="install-step-desc" id="installStep2Desc">
+                Select "Add to Home Screen" or "Install App" to launch anytime in fullscreen landscape mode.
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="install-modal-actions">
+          <button type="button" class="hud-btn active" id="closeInstallGuideBtn" style="width: 100%">
+            Got It
+          </button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

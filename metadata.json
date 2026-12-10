@@ -1,0 +1,6 @@
+{
+  "name": "Sunridge Velocity",
+  "description": "Single-file 3D open-world car driving game with sports car drift physics, jump ramps, golden coins, and dual camera modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
