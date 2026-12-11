@@ -185,8 +185,8 @@
       }
 
       .wanted-stars {
-        font-size: 17px;
-        letter-spacing: 3px;
+        font-size: 15px;
+        letter-spacing: 2px;
         color: rgba(255, 255, 255, 0.2);
         white-space: nowrap;
       }
@@ -199,6 +199,23 @@
       .wanted-stars.alert .star.active {
         color: #ef4444;
         text-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+      }
+
+      .wanted-stars.military .star.active {
+        color: #ff4500;
+        text-shadow: 0 0 12px rgba(255, 69, 0, 0.85);
+      }
+
+      .hud-btn.wanted-active {
+        background: rgba(239, 68, 68, 0.28);
+        border-color: rgba(248, 113, 113, 0.75);
+        color: #fecaca;
+      }
+
+      .hud-btn.police-off {
+        background: rgba(100, 116, 139, 0.24);
+        border-color: rgba(148, 163, 184, 0.35);
+        color: #94a3b8;
       }
 
       .actions-bar {
@@ -1384,9 +1401,9 @@
           </div>
           <div class="divider-v" aria-hidden="true"></div>
           <div class="wanted-block">
-            <span class="coin-label">Wanted</span>
-            <div class="wanted-stars" id="wantedStars" aria-label="Wanted level 0 of 3">
-              <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+            <span class="coin-label" id="wantedLabel">Wanted</span>
+            <div class="wanted-stars" id="wantedStars" aria-label="Wanted level 0 of 6">
+              <span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
             </div>
           </div>
         </div>
@@ -1432,6 +1449,12 @@
             <span id="facePhotoLabel">Set Face Photo</span>
           </button>
           <input type="file" id="faceFileInput" accept="image/*" style="display: none" />
+          <button type="button" class="hud-btn active" id="policeToggleBtn" title="Toggle Police & Military chasing On or Off">
+            <span id="policeToggleLabel">Police: On</span>
+          </button>
+          <button type="button" class="hud-btn" id="clearWantedBtn" title="Clear active Wanted stars immediately">
+            <span>Clear Wanted</span>
+          </button>
           <button type="button" class="hud-btn" id="qualityBtn" title="Toggle Graphics Quality (Low / High)">
             <span id="qualityLabel">Graphics: Low</span>
           </button>
