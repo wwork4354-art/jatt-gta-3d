@@ -166,9 +166,13 @@ export function initPWA() {
     }
   }
 
-  // Service Worker registration (/sw.js with Blob URL fallback)
+  // Purge any stale v1 cache and update SW registration (/sw.js with Blob URL fallback)
+  if ('caches' in window) {
+    caches.delete('sunridge-velocity-pwa-v1').catch(() => {});
+  }
+
   const swInlineCode = [
-    "const CACHE_NAME = 'sunridge-velocity-pwa-v1';",
+    "const CACHE_NAME = 'sunridge-velocity-pwa-v2';",
     "const CORE_ASSETS = ['/', '/index.html'];",
     "self.addEventListener('install', (e) => {",
     "  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(CORE_ASSETS).catch(() => {})).then(() => self.skipWaiting()));",
@@ -180,20 +184,29 @@ export function initPWA() {
     "  if (e.request.method !== 'GET') return;",
     "  const u = new URL(e.request.url);",
     "  if (u.protocol !== 'http:' && u.protocol !== 'https:') return;",
+    "  if (e.request.mode === 'navigate' || u.origin === self.location.origin) {",
+    "    e.respondWith(fetch(e.request).then((r) => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, cp)); } return r; }).catch(() => caches.match(e.request)));",
+    '    return;',
+    '  }',
     "  e.respondWith(caches.match(e.request).then((c) => c || fetch(e.request).then((r) => { if (r && (r.ok || r.type === 'opaque')) { const cp = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, cp)); } return r; }).catch(() => c)));",
     '});',
   ].join('\n');
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-      try {
-        const swBlob = new Blob([swInlineCode], { type: 'application/javascript' });
-        const swBlobUrl = URL.createObjectURL(swBlob);
-        navigator.serviceWorker.register(swBlobUrl).catch(() => {});
-      } catch {
-        // Ignore unsupported registration protocols
-      }
-    });
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+      })
+      .catch(() => {
+        try {
+          const swBlob = new Blob([swInlineCode], { type: 'application/javascript' });
+          const swBlobUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swBlobUrl).catch(() => {});
+        } catch {
+          // Ignore unsupported registration protocols
+        }
+      });
   }
 
   // Install prompt & fallback guide state

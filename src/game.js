@@ -47,12 +47,30 @@ export function initGame() {
         throw new Error('WebGL initialization failed');
       }
 
+      const getViewportSize = () => ({
+        w: Math.max(1, (viewportEl && viewportEl.clientWidth) || window.innerWidth || 1280),
+        h: Math.max(1, (viewportEl && viewportEl.clientHeight) || window.innerHeight || 720),
+      });
+
+      const DAY_BG = new THREE.Color(0x6db5e8);
+      const SPACE_BG = new THREE.Color(0x02040a);
+      const DAY_FOG = new THREE.Color(0xbfdcf0);
+      const DAY_TOP = new THREE.Color(0x1659b5);
+      const DAY_MID = new THREE.Color(0x5faee8);
+      const DAY_HORIZ = new THREE.Color(0xeed7be);
+      const SPACE_TOP = new THREE.Color(0x010207);
+      const SPACE_MID = new THREE.Color(0x050918);
+      const SPACE_HORIZ = new THREE.Color(0x1d4ed8);
+
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
+      renderer.setClearColor(DAY_BG, 1);
       // Default to Low-End Mobile Mode (pixelRatio capped at 1, BasicShadowMap)
       renderer.setPixelRatio(1);
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      const initSize = getViewportSize();
+      renderer.setSize(initSize.w, initSize.h);
+      renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;';
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.BasicShadowMap;
       viewportEl.appendChild(renderer.domElement);
@@ -73,20 +91,11 @@ export function initGame() {
       // 2. Scene, Sky-to-Space Transition, Stars, Planets, Moon & Space Station
       // =========================================================================
       const scene = new THREE.Scene();
-      const DAY_BG = new THREE.Color(0x6db5e8);
-      const SPACE_BG = new THREE.Color(0x02040a);
-      const DAY_FOG = new THREE.Color(0xbfdcf0);
-      const DAY_TOP = new THREE.Color(0x1659b5);
-      const DAY_MID = new THREE.Color(0x5faee8);
-      const DAY_HORIZ = new THREE.Color(0xeed7be);
-      const SPACE_TOP = new THREE.Color(0x010207);
-      const SPACE_MID = new THREE.Color(0x050918);
-      const SPACE_HORIZ = new THREE.Color(0x1d4ed8);
 
       let graphicsQuality = 'low'; // Low-End Mobile Mode by default
       let qualityConfig = {
-        fogDensityGround: 0.0036,
-        camFarGround: 360,
+        fogDensityGround: 0.0026,
+        camFarGround: 480,
         hemiGround: 0.92,
         activeTrafficCap: 10,
         trafficRangeSq: 165 * 165,
@@ -101,7 +110,7 @@ export function initGame() {
 
       const camera = new THREE.PerspectiveCamera(
         60,
-        window.innerWidth / window.innerHeight,
+        initSize.w / initSize.h,
         0.3,
         qualityConfig.camFarGround
       );
@@ -126,10 +135,11 @@ export function initGame() {
         }
       }
 
-      // Dynamic Atmospheric-to-Outer-Space Sky Dome (scales with camera.far)
+      // Dynamic Atmospheric-to-Outer-Space Sky Dome (scales with camera.far, always renders first behind world)
       const skyGeo = new THREE.SphereGeometry(1, 24, 14);
       const skyMat = new THREE.ShaderMaterial({
         side: THREE.BackSide,
+        depthTest: false,
         depthWrite: false,
         fog: false,
         uniforms: {
@@ -160,7 +170,8 @@ export function initGame() {
       });
       const skyDome = new THREE.Mesh(skyGeo, skyMat);
       skyDome.frustumCulled = false;
-      skyDome.scale.setScalar(280);
+      skyDome.renderOrder = -1000;
+      skyDome.scale.setScalar(qualityConfig.camFarGround * 0.75);
       scene.add(skyDome);
 
       // Warm Golden Key Sun + Cool Sky/Asphalt Hemisphere + Rim Light
@@ -1199,7 +1210,7 @@ export function initGame() {
       const billboardCtx = billboardCanvas.getContext('2d');
       const billboardTex = new THREE.CanvasTexture(billboardCanvas);
       billboardTex.colorSpace = THREE.SRGBColorSpace;
-      billboardTex.anisotropy = Math.min(maxAniso, 4);
+      billboardTex.anisotropy = Math.min(maxAnisotropy, 4);
 
       const billboardScreenMat = new THREE.MeshStandardMaterial({
         map: billboardTex,
@@ -4175,8 +4186,8 @@ export function initGame() {
         return entity;
       }
 
-      // Player starts in the flagship Sports Car downtown
-      const SPAWN = { x: 0, y: 0.05, z: 34, heading: 0 };
+      // Player starts in the flagship Sports Car on the central Downtown avenue facing the skyline & rooftop billboard
+      const SPAWN = { x: 40, y: 0.06, z: 54, heading: 0 };
       const starterCar = createVehicleEntity('car', SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.heading);
 
       // Extra Sports Cars around Downtown & Airport Terminal
@@ -5187,14 +5198,24 @@ export function initGame() {
 
       let showTouchPad = isTouchDevice;
 
+      function syncRendererSize() {
+        const size = getViewportSize();
+        camera.aspect = size.w / size.h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(
+          isSoftwareGl || graphicsQuality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+        );
+        renderer.setSize(size.w, size.h);
+      }
+
       function applyGraphicsQuality(mode) {
         graphicsQuality = mode === 'high' ? 'high' : 'low';
         const isLow = graphicsQuality === 'low';
 
         qualityConfig = isLow
           ? {
-              fogDensityGround: 0.0036,
-              camFarGround: 360,
+              fogDensityGround: 0.0026,
+              camFarGround: 480,
               hemiGround: 0.92,
               activeTrafficCap: 10,
               trafficRangeSq: 165 * 165,
@@ -5215,11 +5236,7 @@ export function initGame() {
               allowPolicePointLight: true,
             };
 
-        renderer.setPixelRatio(
-          isSoftwareGl || isLow ? 1 : Math.min(window.devicePixelRatio, 2)
-        );
-        renderer.setSize(window.innerWidth, window.innerHeight);
-
+        syncRendererSize();
         setReflectionsEnabled(!isLow);
 
         if (sunLight.shadow.map) {
@@ -6395,9 +6412,9 @@ export function initGame() {
 
       const _camDesiredPos = new THREE.Vector3();
       const _camDesiredTarget = new THREE.Vector3();
-      const _camCurrentTarget = new THREE.Vector3(SPAWN.x, 1.4, SPAWN.z - 6);
+      const _camCurrentTarget = new THREE.Vector3(SPAWN.x, 1.5, SPAWN.z - 6.5);
       const _projVec = new THREE.Vector3();
-      camera.position.set(SPAWN.x, 6.2, SPAWN.z + 11.5);
+      camera.position.set(SPAWN.x, 4.8, SPAWN.z + 10.2);
       camera.lookAt(_camCurrentTarget);
 
       function updateFighterLockOn(jet) {
@@ -8123,34 +8140,45 @@ export function initGame() {
       // =========================================================================
       // 14. Engine Audio Update, Sky-to-Space Transition, Resize & Main Loop
       // =========================================================================
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(
-          isSoftwareGl || graphicsQuality === 'low' ? 1 : Math.min(window.devicePixelRatio, 2)
-        );
-      });
+      window.addEventListener('resize', syncRendererSize);
+      if (typeof ResizeObserver !== 'undefined' && viewportEl) {
+        const ro = new ResizeObserver(syncRendererSize);
+        ro.observe(viewportEl);
+      }
 
-      if (!isSoftwareGl) renderer.compile(scene, camera);
+      if (!isSoftwareGl && !isMobileOrLowRam) {
+        try {
+          renderer.compile(scene, camera);
+        } catch {
+          // Allow lazy shader compilation on render if pre-compile is unsupported
+        }
+      }
 
       const clock = new THREE.Clock();
       let frameId = 0;
 
       function afterDraw(cb) {
-        const gl = renderer.getContext();
-        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        gl.flush();
-        const poll = () => {
-          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-          if (state === gl.UNSIGNALED) {
-            frameId = window.setTimeout(poll, 5);
-          } else {
-            if (sync) gl.deleteSync(sync);
-            frameId = window.setTimeout(cb, 80);
+        try {
+          const gl = renderer.getContext();
+          if (!gl || typeof gl.fenceSync !== 'function') {
+            frameId = requestAnimationFrame(cb);
+            return;
           }
-        };
-        frameId = window.setTimeout(poll, 5);
+          const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
+          const poll = () => {
+            const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+            if (state === gl.UNSIGNALED) {
+              frameId = window.setTimeout(poll, 5);
+            } else {
+              if (sync) gl.deleteSync(sync);
+              frameId = window.setTimeout(cb, 80);
+            }
+          };
+          frameId = window.setTimeout(poll, 5);
+        } catch {
+          frameId = requestAnimationFrame(cb);
+        }
       }
 
       function tick() {
@@ -8185,7 +8213,7 @@ export function initGame() {
           camera.updateProjectionMatrix();
         }
         skyDome.position.copy(camera.position);
-        skyDome.scale.setScalar(camera.far * 0.78);
+        skyDome.scale.setScalar(camera.far * 0.75);
 
         skyMat.uniforms.topColor.value.copy(DAY_TOP).lerp(SPACE_TOP, spaceMix);
         skyMat.uniforms.midColor.value.copy(DAY_MID).lerp(SPACE_MID, spaceMix);

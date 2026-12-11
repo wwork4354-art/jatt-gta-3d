@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sunridge-velocity-pwa-v1';
+const CACHE_NAME = 'sunridge-velocity-pwa-v2';
 const CORE_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', (event) => {
@@ -32,8 +32,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // Network-first for HTML navigations so users get latest game updates
-  if (req.mode === 'navigate') {
+  // Network-first for HTML navigations and same-origin modules/assets so fixes load immediately
+  if (req.mode === 'navigate' || url.origin === self.location.origin) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -43,19 +43,23 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('/index.html')))
+        .catch(() =>
+          caches.match(req).then((cached) => {
+            if (cached) return cached;
+            return req.mode === 'navigate' ? caches.match('/index.html') : undefined;
+          })
+        )
     );
     return;
   }
 
-  // Cache-first with background refresh for CDN scripts (Three.js), fonts & local assets
-  const isCacheableOrigin =
-    url.origin === self.location.origin ||
+  // Cache-first with background refresh for CDN scripts (Three.js) & fonts
+  const isCacheableCdn =
     url.hostname === 'esm.sh' ||
     url.hostname === 'fonts.googleapis.com' ||
     url.hostname === 'fonts.gstatic.com';
 
-  if (!isCacheableOrigin) return;
+  if (!isCacheableCdn) return;
 
   event.respondWith(
     caches.match(req).then((cached) => {
