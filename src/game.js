@@ -7328,6 +7328,11 @@ export function initGame() {
       const weaponsWheelBtnEl = document.getElementById('weaponsWheelBtn');
       const touchControlsEl = document.getElementById('touchControls');
       const touchToggleBtn = document.getElementById('touchToggleBtn');
+      const touchToggleLabelEl = document.getElementById('touchToggleLabel');
+      const hudMenuToggleBtn = document.getElementById('hudMenuToggleBtn');
+      const hudMenuToggleLabelEl = document.getElementById('hudMenuToggleLabel');
+      const hudMenuBackdropEl = document.getElementById('hudMenuBackdrop');
+      const mobileQuickSpawnBtn = document.getElementById('mobileQuickSpawnBtn');
       const qualityBtn = document.getElementById('qualityBtn');
       const qualityLabelEl = document.getElementById('qualityLabel');
       const touchJoystickEl = document.getElementById('touchJoystick');
@@ -7352,7 +7357,33 @@ export function initGame() {
 
       if (coinScoreEl) coinScoreEl.textContent = `0 / ${coins.length}`;
 
-      let showTouchPad = isTouchDevice;
+      const isMobileViewport = () =>
+        isTouchDevice ||
+        window.innerWidth <= 900 ||
+        Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+      let touchManualOverride = null;
+      let showTouchPad = isMobileViewport();
+      let hudMenuOpen = false;
+
+      function setHudMenuOpen(nextOpen) {
+        hudMenuOpen = Boolean(nextOpen);
+        document.body.classList.toggle('hud-menu-open', hudMenuOpen);
+        if (hudMenuToggleBtn) {
+          hudMenuToggleBtn.classList.toggle('active', hudMenuOpen);
+          hudMenuToggleBtn.setAttribute('aria-expanded', hudMenuOpen ? 'true' : 'false');
+        }
+        if (hudMenuToggleLabelEl) {
+          hudMenuToggleLabelEl.textContent = hudMenuOpen ? 'Close' : 'Menu';
+        }
+        if (hudMenuOpen && document.pointerLockElement && document.exitPointerLock) {
+          try {
+            document.exitPointerLock();
+          } catch {
+            // Ignore unlock errors
+          }
+        }
+      }
 
       function syncRendererSize() {
         const size = getViewportSize();
@@ -7360,6 +7391,16 @@ export function initGame() {
         camera.updateProjectionMatrix();
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
         renderer.setSize(size.w, size.h);
+        if (hudMenuOpen && size.w > 1080) {
+          setHudMenuOpen(false);
+        }
+        if (touchManualOverride === null) {
+          const nextTouch = isMobileViewport();
+          if (nextTouch !== showTouchPad) {
+            showTouchPad = nextTouch;
+            updateControlsUI();
+          }
+        }
       }
 
       function applyGraphicsQuality(mode) {
@@ -7617,6 +7658,9 @@ export function initGame() {
         document.body.classList.toggle('touch-active', showTouchPad);
         touchControlsEl.classList.toggle('visible', showTouchPad);
         touchToggleBtn.classList.toggle('active', showTouchPad);
+        if (touchToggleLabelEl) {
+          touchToggleLabelEl.textContent = showTouchPad ? 'Touch: On' : 'Touch: Off';
+        }
         weaponBarEl.classList.toggle('visible', !activeVehicle);
         if (crosshairHudEl) {
           crosshairHudEl.classList.toggle(
@@ -8190,6 +8234,10 @@ export function initGame() {
               toggleSpawner(false);
               return;
             }
+            if (hudMenuOpen) {
+              setHudMenuOpen(false);
+              return;
+            }
           }
           if (spawnerOpen && e.code.startsWith('Digit')) {
             const rawDigit = Number(e.code.replace('Digit', ''));
@@ -8373,9 +8421,27 @@ export function initGame() {
         });
       });
 
+      if (hudMenuToggleBtn) {
+        hudMenuToggleBtn.addEventListener('click', () => {
+          initAudio();
+          setHudMenuOpen(!hudMenuOpen);
+        });
+      }
+      if (hudMenuBackdropEl) {
+        hudMenuBackdropEl.addEventListener('click', () => setHudMenuOpen(false));
+      }
+      if (mobileQuickSpawnBtn) {
+        mobileQuickSpawnBtn.addEventListener('click', () => {
+          initAudio();
+          setHudMenuOpen(false);
+          toggleSpawner();
+        });
+      }
+
       if (weaponsWheelBtnEl) {
         weaponsWheelBtnEl.addEventListener('click', () => {
           initAudio();
+          setHudMenuOpen(false);
           if (activeVehicle) togglePlayerMode();
           toggleWeaponWheel();
         });
@@ -8388,6 +8454,7 @@ export function initGame() {
 
       document.getElementById('spawnMenuBtn').addEventListener('click', () => {
         initAudio();
+        setHudMenuOpen(false);
         toggleSpawner();
       });
       document.getElementById('closeSpawnerBtn').addEventListener('click', () => toggleSpawner(false));
@@ -8403,6 +8470,7 @@ export function initGame() {
 
       document.getElementById('modeBtn').addEventListener('click', () => {
         initAudio();
+        setHudMenuOpen(false);
         togglePlayerMode();
       });
       document.getElementById('cameraBtn').addEventListener('click', () => {
@@ -8412,6 +8480,7 @@ export function initGame() {
       radioBtnEl.addEventListener('click', cycleRadio);
       document.getElementById('resetBtn').addEventListener('click', () => {
         initAudio();
+        setHudMenuOpen(false);
         resetActiveVehicle();
       });
       qualityBtn.addEventListener('click', () => {
@@ -8423,6 +8492,7 @@ export function initGame() {
       if (billboardPhotoBtn && billboardFileInput) {
         billboardPhotoBtn.addEventListener('click', () => {
           initAudio();
+          setHudMenuOpen(false);
           if (document.pointerLockElement && document.exitPointerLock) {
             document.exitPointerLock();
           }
@@ -8454,6 +8524,7 @@ export function initGame() {
       if (facePhotoBtn && faceFileInput) {
         facePhotoBtn.addEventListener('click', () => {
           initAudio();
+          setHudMenuOpen(false);
           if (document.pointerLockElement && document.exitPointerLock) {
             document.exitPointerLock();
           }
@@ -8484,6 +8555,7 @@ export function initGame() {
       }
       touchToggleBtn.addEventListener('click', () => {
         showTouchPad = !showTouchPad;
+        touchManualOverride = showTouchPad;
         updateControlsUI();
       });
       soundBtn.addEventListener('click', () => {
@@ -8620,7 +8692,8 @@ export function initGame() {
       }
 
       function registerCrime(minStars = 1, stepStars = 1, forceStep = false) {
-        if (!policeEnabled) return;
+        const pActor = activeVehicle || footState;
+        if (!policeEnabled || pActor.y > 185) return;
         const now = performance.now();
         const prevLevel = wantedLevel;
         if (wantedLevel < minStars) {
@@ -9637,7 +9710,12 @@ export function initGame() {
         for (let i = 0; i < trafficCars.length; i++) {
           if (trafficCars[i].active) checkTrainBlock(trafficCars[i]);
         }
-        for (let i = 0; i < policeCars.length; i++) checkTrainBlock(policeCars[i]);
+        for (let i = 0; i < policeCars.length; i++) {
+          if (policeCars[i].active) checkTrainBlock(policeCars[i]);
+        }
+        for (let i = 0; i < armyTrucks.length; i++) {
+          if (armyTrucks[i].active) checkTrainBlock(armyTrucks[i]);
+        }
       }
 
       function updateHelicopterVehicle(v, isDriving, dt) {
