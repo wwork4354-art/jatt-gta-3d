@@ -95,15 +95,54 @@ export function initGame() {
       let graphicsQuality = 'low'; // Low-End Mobile Mode by default
       let qualityConfig = {
         fogDensityGround: 0.0026,
-        camFarGround: 480,
+        camFarGround: 420,
         hemiGround: 0.92,
         activeTrafficCap: 10,
-        trafficRangeSq: 165 * 165,
+        trafficRangeSq: 155 * 155,
+        buildingCullDist: 250,
+        treeCullDist: 230,
         particleMaxActive: 34,
         explosionParticles: 9,
         maxSpawnedVehicles: 4,
         allowPolicePointLight: false,
       };
+
+      const distanceCullItems = [];
+      function registerDistanceCull(obj, x, z, radius = 260, y = 0, isTreeChunk = false) {
+        distanceCullItems.push({ obj, x, y, z, radius, isTreeChunk });
+      }
+      let lastCullX = 99999;
+      let lastCullY = 99999;
+      let lastCullZ = 99999;
+      let lastCullQuality = '';
+      function updateDistanceCulling(px, py, pz, force = false) {
+        const dxM = px - lastCullX;
+        const dyM = py - lastCullY;
+        const dzM = pz - lastCullZ;
+        if (!force && lastCullQuality === graphicsQuality && dxM * dxM + dyM * dyM + dzM * dzM < 144) {
+          return;
+        }
+        lastCullX = px;
+        lastCullY = py;
+        lastCullZ = pz;
+        lastCullQuality = graphicsQuality;
+
+        const baseBuild = qualityConfig.buildingCullDist;
+        const baseTree = qualityConfig.treeCullDist;
+        const inDeepSpace = py > 270;
+        for (let i = 0; i < distanceCullItems.length; i++) {
+          const item = distanceCullItems[i];
+          if (inDeepSpace && item.y < 120) {
+            item.obj.visible = false;
+            continue;
+          }
+          const range = (item.isTreeChunk ? baseTree : baseBuild) + item.radius;
+          const dx = item.x - px;
+          const dz = item.z - pz;
+          const dy = item.y - py;
+          item.obj.visible = dx * dx + dz * dz <= range * range && Math.abs(dy) <= 320;
+        }
+      }
 
       scene.background = DAY_BG.clone();
       scene.fog = new THREE.FogExp2(0xbfdcf0, qualityConfig.fogDensityGround);
@@ -182,15 +221,15 @@ export function initGame() {
       const sunLight = new THREE.DirectionalLight(0xffe6c2, 2.25);
       sunLight.position.set(80, 92, 65);
       sunLight.castShadow = true;
-      sunLight.shadow.mapSize.set(512, 512);
-      const shadowBoundLow = 44;
+      sunLight.shadow.mapSize.set(256, 256);
+      const shadowBoundLow = 34;
       sunLight.shadow.camera.left = -shadowBoundLow;
       sunLight.shadow.camera.right = shadowBoundLow;
       sunLight.shadow.camera.top = shadowBoundLow;
       sunLight.shadow.camera.bottom = -shadowBoundLow;
       sunLight.shadow.camera.near = 10;
-      sunLight.shadow.camera.far = 165;
-      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.camera.far = 140;
+      sunLight.shadow.bias = -0.0008;
       sunLight.shadow.normalBias = 0.04;
       scene.add(sunLight);
       scene.add(sunLight.target);
@@ -424,11 +463,24 @@ export function initGame() {
       });
       spaceGroup.add(stationGroup);
 
+      const colliders = [];
+      const sharedUnitBox = new THREE.BoxGeometry(1, 1, 1);
+      const sharedUnitCyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+
       // -----------------------------------------------------------------------
-      // Upper Space Zone (Y = 440): Floating Platforms, Futuristic Space Roads &
-      // Sky Ascent Guidance Rings (Reachable with Fighter Jet & Space Rocket)
+      // Upper Space Zone (Y = 440): Floating Platforms, Futuristic Space Roads,
+      // Sky Ascent Guidance Rings & Massive Alien Mothership / UFO Space Station
       // -----------------------------------------------------------------------
       const SPACE_ZONE_Y = 440;
+      const MOTHERSHIP = {
+        x: 0,
+        z: -560,
+        y: SPACE_ZONE_Y,
+        outerR: 92,
+        innerR: 56,
+        upperY: SPACE_ZONE_Y + 11.5,
+        upperR: 34,
+      };
       const UPPER_SPACE_PLATFORMS = [
         { id: 'alpha', x: 0, z: -140, w: 144, d: 144, y: SPACE_ZONE_Y },
         { id: 'beta', x: 185, z: -140, w: 112, d: 112, y: SPACE_ZONE_Y },
@@ -443,6 +495,7 @@ export function initGame() {
         { x: 0, z: -325, w: 386, d: 16 },     // North Skyway Connector
         { x: -185, z: -232.5, w: 16, d: 185 },// West Skyway Link
         { x: 185, z: -232.5, w: 16, d: 185 }, // East Skyway Link
+        { x: 0, z: -425, w: 18, d: 145 },     // Mothership Boarding Space Causeway
       ];
 
       function makeSpaceRoadTexture() {
@@ -534,7 +587,8 @@ export function initGame() {
         pg.position.set(pf.x, pf.y, pf.z);
 
         // 1. Primary deck slab + beveled under-hull
-        const slab = new THREE.Mesh(new THREE.BoxGeometry(pf.w, 4.2, pf.d), spaceDeckMat);
+        const slab = new THREE.Mesh(sharedUnitBox, spaceDeckMat);
+        slab.scale.set(pf.w, 4.2, pf.d);
         slab.position.y = -2.1;
         slab.receiveShadow = true;
         pg.add(slab);
@@ -556,11 +610,13 @@ export function initGame() {
         pg.add(thrusterHalo);
 
         // 3. Neon Perimeter Rim Strips
-        const rimN = new THREE.Mesh(new THREE.BoxGeometry(pf.w + 1.2, 0.7, 0.9), spaceTrimCyanMat);
+        const rimN = new THREE.Mesh(sharedUnitBox, spaceTrimCyanMat);
+        rimN.scale.set(pf.w + 1.2, 0.7, 0.9);
         rimN.position.set(0, 0.25, -pf.d * 0.5);
         const rimS = rimN.clone();
         rimS.position.z = pf.d * 0.5;
-        const rimW = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, pf.d + 1.2), spaceTrimCyanMat);
+        const rimW = new THREE.Mesh(sharedUnitBox, spaceTrimCyanMat);
+        rimW.scale.set(0.9, 0.7, pf.d + 1.2);
         rimW.position.set(-pf.w * 0.5, 0.25, 0);
         const rimE = rimW.clone();
         rimE.position.x = pf.w * 0.5;
@@ -597,14 +653,12 @@ export function initGame() {
         platformGroup.add(pg);
       });
 
-      // Futuristic Glowing Space Roads connecting the Floating Platforms
+      // Futuristic Glowing Space Roads connecting the Floating Platforms & Mothership
       UPPER_SPACE_ROADS.forEach((sr) => {
         const isEW = sr.w > sr.d;
         const length = isEW ? sr.w : sr.d;
-        const roadDeck = new THREE.Mesh(
-          new THREE.BoxGeometry(sr.w, 1.2, sr.d),
-          spaceDeckMat
-        );
+        const roadDeck = new THREE.Mesh(sharedUnitBox, spaceDeckMat);
+        roadDeck.scale.set(sr.w, 1.2, sr.d);
         roadDeck.position.set(sr.x, SPACE_ZONE_Y - 0.6, sr.z);
         platformGroup.add(roadDeck);
 
@@ -626,7 +680,223 @@ export function initGame() {
         platformGroup.add(ring);
       });
 
+      // -----------------------------------------------------------------------
+      // Massive Alien Mothership / UFO Space Station (Walkable Interior & Exterior
+      // Decks, Plasma Ramps, Glowing Neon Rings & Tractor Beam Core)
+      // -----------------------------------------------------------------------
+      const alienHullMat = new THREE.MeshStandardMaterial({
+        color: 0x1e2538,
+        metalness: 0.82,
+        roughness: 0.24,
+        fog: false,
+      });
+      const alienDarkMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.78,
+        roughness: 0.34,
+        fog: false,
+      });
+      const alienNeonGreenMat = new THREE.MeshStandardMaterial({
+        color: 0x86efac,
+        emissive: 0x22c55e,
+        emissiveIntensity: 2.1,
+        roughness: 0.18,
+        fog: false,
+      });
+      const alienNeonMagentaMat = new THREE.MeshStandardMaterial({
+        color: 0xf5d0fe,
+        emissive: 0xd946ef,
+        emissiveIntensity: 1.9,
+        roughness: 0.2,
+        fog: false,
+      });
+      const alienBeamMat = new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        fog: false,
+      });
+
+      const mothershipGroup = new THREE.Group();
+      mothershipGroup.position.set(MOTHERSHIP.x, MOTHERSHIP.y, MOTHERSHIP.z);
+
+      // 1. Walkable Outer Saucer Promenade + Under-Hull Belly
+      const outerSaucer = new THREE.Mesh(
+        new THREE.CylinderGeometry(MOTHERSHIP.outerR, MOTHERSHIP.outerR - 6, 3.6, 28),
+        alienHullMat
+      );
+      outerSaucer.position.y = -1.8;
+      outerSaucer.receiveShadow = true;
+      mothershipGroup.add(outerSaucer);
+
+      const shipBelly = new THREE.Mesh(
+        new THREE.CylinderGeometry(52, 16, 22, 20),
+        alienDarkMat
+      );
+      shipBelly.position.y = -14.6;
+      mothershipGroup.add(shipBelly);
+
+      // East & West Docking Wings (X = ±100)
+      [-100, 100].forEach((wx) => {
+        const wingPad = new THREE.Mesh(new THREE.CylinderGeometry(24, 20, 2.8, 16), alienHullMat);
+        wingPad.position.set(wx, -1.4, 0);
+        const wingRing = new THREE.Mesh(new THREE.TorusGeometry(23.5, 0.7, 6, 24), alienNeonGreenMat);
+        wingRing.rotation.x = Math.PI / 2;
+        wingRing.position.set(wx, 0.2, 0);
+        mothershipGroup.add(wingPad, wingRing);
+      });
+
+      // 2. Walkable Interior Hangar Deck Floor & Glowing Energy Grid Ring
+      const interiorFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(MOTHERSHIP.innerR, MOTHERSHIP.innerR, 0.22, 24),
+        alienDarkMat
+      );
+      interiorFloor.position.y = 0.04;
+      interiorFloor.receiveShadow = true;
+      mothershipGroup.add(interiorFloor);
+
+      const interiorFloorRing = new THREE.Mesh(
+        new THREE.RingGeometry(18, 20, 28),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, fog: false })
+      );
+      interiorFloorRing.rotation.x = -Math.PI / 2;
+      interiorFloorRing.position.y = 0.16;
+      mothershipGroup.add(interiorFloorRing);
+
+      // Central Glowing Alien Tractor-Beam Core Column
+      const coreBase = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 9.2, 3.0, 14), alienHullMat);
+      coreBase.position.y = 1.5;
+      const coreBeam = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 6.2, 28, 16, 1, true), alienBeamMat);
+      coreBeam.position.y = 14.5;
+      const coreCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(3.4, 0), alienNeonGreenMat);
+      coreCrystal.position.y = 6.2;
+      mothershipGroup.add(coreBase, coreBeam, coreCrystal);
+      colliders.push({
+        minX: MOTHERSHIP.x - 6.8,
+        maxX: MOTHERSHIP.x + 6.8,
+        minZ: MOTHERSHIP.z - 6.8,
+        maxZ: MOTHERSHIP.z + 6.8,
+        maxY: MOTHERSHIP.y + 30,
+      });
+
+      // 4 Curved Interior Hull Walls with 4 Wide Open Hangar Entry Portals (N/S/E/W)
+      [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].forEach((ang) => {
+        const px = Math.cos(ang) * 56;
+        const pz = Math.sin(ang) * 56;
+        const wallArc = new THREE.Mesh(sharedUnitBox, alienHullMat);
+        wallArc.scale.set(28, 11.5, 3.2);
+        wallArc.position.set(px, 5.75, pz);
+        wallArc.rotation.y = -ang + Math.PI / 2;
+        const wallTrim = new THREE.Mesh(sharedUnitBox, alienNeonGreenMat);
+        wallTrim.scale.set(28.4, 0.65, 3.5);
+        wallTrim.position.set(px, 11.4, pz);
+        wallTrim.rotation.y = -ang + Math.PI / 2;
+        mothershipGroup.add(wallArc, wallTrim);
+
+        // Diagonal arched roof ribs spanning up over the interior hall
+        const rib = new THREE.Mesh(sharedUnitBox, alienHullMat);
+        rib.scale.set(3.2, 22, 4.2);
+        rib.position.set(Math.cos(ang) * 44, 19.5, Math.sin(ang) * 44);
+        rib.rotation.y = -ang;
+        rib.rotation.z = 0.58;
+        mothershipGroup.add(rib);
+
+        // Pillar collider at each curved sector midpoint (leaves N/S/E/W entryways wide open!)
+        colliders.push({
+          minX: MOTHERSHIP.x + px - 8.5,
+          maxX: MOTHERSHIP.x + px + 8.5,
+          minZ: MOTHERSHIP.z + pz - 8.5,
+          maxZ: MOTHERSHIP.z + pz + 8.5,
+          maxY: MOTHERSHIP.y + 20,
+        });
+      });
+
+      // 4 Glowing Alien Holo-Consoles inside the Hangar Deck
+      [
+        [-22, -22],
+        [22, -22],
+        [-22, 22],
+        [22, 22],
+      ].forEach(([cx, cz]) => {
+        const ped = new THREE.Mesh(sharedUnitBox, alienHullMat);
+        ped.scale.set(2.4, 1.4, 1.6);
+        ped.position.set(cx, 0.7, cz);
+        const holo = new THREE.Mesh(sharedUnitBox, spaceTrimCyanMat);
+        holo.scale.set(2.0, 1.1, 0.14);
+        holo.position.set(cx, 2.0, cz);
+        holo.rotation.y = Math.atan2(-cx, -cz);
+        mothershipGroup.add(ped, holo);
+      });
+
+      // 3. Two Walkable Interior Plasma Ramps (X = ±36, Z = +18..-18 local) -> Upper Command Deck
+      const rampLen = Math.hypot(36, 11.5);
+      const rampAng = Math.atan2(11.5, 36);
+      [-36, 36].forEach((rx) => {
+        const rampDeck = new THREE.Mesh(sharedUnitBox, alienHullMat);
+        rampDeck.scale.set(11.5, 0.75, rampLen);
+        rampDeck.position.set(rx, 5.75, 0);
+        rampDeck.rotation.x = rampAng;
+        const rampGlow = new THREE.Mesh(sharedUnitBox, alienNeonGreenMat);
+        rampGlow.scale.set(12.0, 0.25, rampLen);
+        rampGlow.position.set(rx, 5.95, 0);
+        rampGlow.rotation.x = rampAng;
+        mothershipGroup.add(rampDeck, rampGlow);
+      });
+
+      // 4. Walkable Upper Observation & Command Deck (Y = +11.5, radius = 34)
+      const upperDeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(MOTHERSHIP.upperR, MOTHERSHIP.upperR + 2, 1.4, 24),
+        alienHullMat
+      );
+      upperDeck.position.y = 10.8;
+      upperDeck.receiveShadow = true;
+      const upperDeckRim = new THREE.Mesh(
+        new THREE.TorusGeometry(MOTHERSHIP.upperR, 0.75, 8, 32),
+        spaceTrimCyanMat
+      );
+      upperDeckRim.rotation.x = Math.PI / 2;
+      upperDeckRim.position.y = 11.6;
+      mothershipGroup.add(upperDeck, upperDeckRim);
+
+      // 5. High UFO Crown Canopy & 3 Glowing Rotating Neon Rings
+      const ufoCrownDome = new THREE.Mesh(
+        new THREE.SphereGeometry(28, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
+        alienDarkMat
+      );
+      ufoCrownDome.position.y = 22.0;
+      ufoCrownDome.scale.set(1.25, 0.55, 1.25);
+      const ufoSpire = new THREE.Mesh(new THREE.ConeGeometry(4.5, 16, 10), alienNeonGreenMat);
+      ufoSpire.position.y = 40;
+      mothershipGroup.add(ufoCrownDome, ufoSpire);
+
+      const mothershipOuterRing = new THREE.Mesh(
+        new THREE.TorusGeometry(96, 1.8, 8, 40),
+        alienNeonGreenMat
+      );
+      mothershipOuterRing.rotation.x = Math.PI / 2;
+      mothershipOuterRing.position.y = 0.6;
+
+      const mothershipMidRing = new THREE.Mesh(
+        new THREE.TorusGeometry(68, 1.3, 8, 34),
+        spaceTrimCyanMat
+      );
+      mothershipMidRing.rotation.x = Math.PI / 2;
+      mothershipMidRing.position.y = 13.5;
+
+      const mothershipUpperRing = new THREE.Mesh(
+        new THREE.TorusGeometry(39, 1.1, 8, 28),
+        alienNeonMagentaMat
+      );
+      mothershipUpperRing.rotation.x = Math.PI / 2;
+      mothershipUpperRing.position.y = 28.0;
+
+      mothershipGroup.add(mothershipOuterRing, mothershipMidRing, mothershipUpperRing);
+      platformGroup.add(mothershipGroup);
+
       spaceGroup.add(platformGroup);
+      registerDistanceCull(platformGroup, 0, -340, 720, SPACE_ZONE_Y, false);
       const upperSpaceLiveGroup = new THREE.Group();
       scene.add(upperSpaceLiveGroup);
 
@@ -1100,8 +1370,6 @@ export function initGame() {
         color: 0x43973c,
         roughness: 0.9,
       });
-      const colliders = [];
-
       const glassConfigs = [
         { tint: '#38bdf8', frame: '#1e293b', cols: 5, rows: 12, crown: 0x38bdf8 },
         { tint: '#2dd4bf', frame: '#134e4a', cols: 5, rows: 10, crown: 0x2dd4bf },
@@ -1110,12 +1378,10 @@ export function initGame() {
         { tint: '#cbd5e1', frame: '#334155', cols: 4, rows: 9, crown: 0xf43f5e },
       ];
       const skyscraperMats = glassConfigs.map((cfg) => ({
-        glass: new THREE.MeshPhysicalMaterial({
+        glass: new THREE.MeshStandardMaterial({
           map: makeGlassSkyscraperTexture(cfg.tint, cfg.frame, cfg.cols, cfg.rows),
-          metalness: 0.72,
-          roughness: 0.14,
-          clearcoat: 0.65,
-          envMapIntensity: 1.35,
+          metalness: 0.65,
+          roughness: 0.2,
         }),
         frame: new THREE.MeshStandardMaterial({
           color: cfg.frame,
@@ -1147,6 +1413,27 @@ export function initGame() {
           roughness: 0.3,
         });
       });
+      const shopAwningMats = shopCatalog.map(
+        (s) => new THREE.MeshStandardMaterial({ color: s.awning, roughness: 0.6 })
+      );
+      const shopBodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
+      const glassStoreMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xfde68a,
+        emissiveIntensity: 0.55,
+        roughness: 0.15,
+      });
+      const parkPlazaMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+      const parkBasinMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
+      const parkWaterMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.1,
+        metalness: 0.35,
+      });
+      const parkLawnGeo = new THREE.BoxGeometry(blockHalfSize * 2 - 5, 0.18, blockHalfSize * 2 - 5);
+      const parkPlazaGeo = new THREE.CylinderGeometry(10, 10.5, 0.22, 16);
+      const parkBasinGeo = new THREE.CylinderGeometry(4.2, 4.6, 1.1, 14);
+      const parkWaterGeo = new THREE.CylinderGeometry(3.7, 3.7, 0.2, 14);
 
       const steelMat = new THREE.MeshStandardMaterial({
         color: 0x475569,
@@ -1156,78 +1443,75 @@ export function initGame() {
 
       function createSkyscraper(cx, cz, w, d, h, styleIdx, shopIdx, skipSpire = false) {
         const mats = skyscraperMats[styleIdx % skyscraperMats.length];
-        const shop = shopCatalog[shopIdx % shopCatalog.length];
+        const sIdxMod = shopIdx % shopCatalog.length;
         const group = new THREE.Group();
         group.position.set(cx, 0.16, cz);
 
         const podiumH = 4.6;
-        const podium = new THREE.Mesh(
-          new THREE.BoxGeometry(w + 1.0, podiumH, d + 1.0),
-          mats.frame
-        );
+        const podium = new THREE.Mesh(sharedUnitBox, mats.frame);
+        podium.scale.set(w + 1.0, podiumH, d + 1.0);
         podium.position.y = podiumH * 0.5;
         podium.castShadow = true;
         podium.receiveShadow = true;
         group.add(podium);
 
-        const signMat = shopSignMats[shopIdx % shopSignMats.length];
-        const awningMat = new THREE.MeshStandardMaterial({ color: shop.awning, roughness: 0.65 });
-        const glassStoreMat = new THREE.MeshStandardMaterial({
-          color: 0xfef3c7,
-          emissive: 0xfde68a,
-          emissiveIntensity: 0.55,
-          roughness: 0.15,
-        });
+        const signMat = shopSignMats[sIdxMod];
+        const awningMat = shopAwningMats[sIdxMod];
 
         [1, -1].forEach((dirZ) => {
-          const sign = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 1.15, 0.18), signMat);
+          const sign = new THREE.Mesh(sharedUnitBox, signMat);
+          sign.scale.set(w * 0.62, 1.15, 0.18);
           sign.position.set(0, 3.85, dirZ * ((d + 1.0) * 0.5 + 0.12));
           if (dirZ < 0) sign.rotation.y = Math.PI;
           group.add(sign);
 
-          const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.22, 1.35), awningMat);
+          const awning = new THREE.Mesh(sharedUnitBox, awningMat);
+          awning.scale.set(w * 0.72, 0.22, 1.35);
           awning.position.set(0, 2.95, dirZ * ((d + 1.0) * 0.5 + 0.65));
           awning.rotation.x = dirZ * 0.22;
           group.add(awning);
 
-          const windowBand = new THREE.Mesh(
-            new THREE.BoxGeometry(w * 0.7, 2.1, 0.14),
-            glassStoreMat
-          );
+          const windowBand = new THREE.Mesh(sharedUnitBox, glassStoreMat);
+          windowBand.scale.set(w * 0.7, 2.1, 0.14);
           windowBand.position.set(0, 1.4, dirZ * ((d + 1.0) * 0.5 + 0.05));
           group.add(windowBand);
         });
 
         const lowerH = (h - podiumH) * 0.68;
-        const lowerTower = new THREE.Mesh(new THREE.BoxGeometry(w, lowerH, d), mats.glass);
+        const lowerTower = new THREE.Mesh(sharedUnitBox, mats.glass);
+        lowerTower.scale.set(w, lowerH, d);
         lowerTower.position.y = podiumH + lowerH * 0.5;
         lowerTower.castShadow = true;
         lowerTower.receiveShadow = true;
         group.add(lowerTower);
 
         const upperH = (h - podiumH) * 0.32;
-        const upperTower = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, upperH, d * 0.78), mats.glass);
+        const upperTower = new THREE.Mesh(sharedUnitBox, mats.glass);
+        upperTower.scale.set(w * 0.78, upperH, d * 0.78);
         upperTower.position.y = podiumH + lowerH + upperH * 0.5;
         upperTower.castShadow = true;
         upperTower.receiveShadow = true;
         group.add(upperTower);
 
-        const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, 0.45, d * 0.8), mats.crown);
+        const crown = new THREE.Mesh(sharedUnitBox, mats.crown);
+        crown.scale.set(w * 0.8, 0.45, d * 0.8);
         crown.position.y = h + 0.22;
         group.add(crown);
 
-        const mech = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 2.2, d * 0.38), steelMat);
+        const mech = new THREE.Mesh(sharedUnitBox, steelMat);
+        mech.scale.set(w * 0.38, 2.2, d * 0.38);
         mech.position.y = h + 1.5;
-        mech.castShadow = true;
         group.add(mech);
 
         if (h > 30 && !skipSpire) {
-          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.3, 8.5, 8), steelMat);
+          const spire = new THREE.Mesh(sharedUnitCyl, steelMat);
+          spire.scale.set(0.24, 8.5, 0.24);
           spire.position.y = h + 6.8;
           group.add(spire);
         }
 
         worldGroup.add(group);
+        registerDistanceCull(group, cx, cz, 48, 0, false);
         colliders.push({
           minX: cx - (w + 1.0) * 0.5,
           maxX: cx + (w + 1.0) * 0.5,
@@ -1238,47 +1522,38 @@ export function initGame() {
       }
 
       function createStandaloneShop(cx, cz, w, d, h, shopIdx) {
-        const shop = shopCatalog[shopIdx % shopCatalog.length];
+        const sIdxMod = shopIdx % shopCatalog.length;
         const group = new THREE.Group();
         group.position.set(cx, 0.16, cz);
 
-        const body = new THREE.Mesh(
-          new THREE.BoxGeometry(w, h, d),
-          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 })
-        );
+        const body = new THREE.Mesh(sharedUnitBox, shopBodyMat);
+        body.scale.set(w, h, d);
         body.position.y = h * 0.5;
         body.castShadow = true;
         body.receiveShadow = true;
         group.add(body);
 
-        const roofTrim = new THREE.Mesh(
-          new THREE.BoxGeometry(w + 0.6, 0.55, d + 0.6),
-          new THREE.MeshStandardMaterial({ color: shop.awning, roughness: 0.5 })
-        );
+        const roofTrim = new THREE.Mesh(sharedUnitBox, shopAwningMats[sIdxMod]);
+        roofTrim.scale.set(w + 0.6, 0.55, d + 0.6);
         roofTrim.position.y = h + 0.25;
         group.add(roofTrim);
 
-        const signMat = shopSignMats[shopIdx % shopSignMats.length];
+        const signMat = shopSignMats[sIdxMod];
         [1, -1].forEach((dirZ) => {
-          const sign = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.35, 0.2), signMat);
+          const sign = new THREE.Mesh(sharedUnitBox, signMat);
+          sign.scale.set(w * 0.72, 1.35, 0.2);
           sign.position.set(0, h - 1.2, dirZ * (d * 0.5 + 0.12));
           if (dirZ < 0) sign.rotation.y = Math.PI;
           group.add(sign);
 
-          const win = new THREE.Mesh(
-            new THREE.BoxGeometry(w * 0.78, 2.4, 0.14),
-            new THREE.MeshStandardMaterial({
-              color: 0xfef08a,
-              emissive: 0xfde047,
-              emissiveIntensity: 0.5,
-              roughness: 0.15,
-            })
-          );
+          const win = new THREE.Mesh(sharedUnitBox, glassStoreMat);
+          win.scale.set(w * 0.78, 2.4, 0.14);
           win.position.set(0, 1.5, dirZ * (d * 0.5 + 0.05));
           group.add(win);
         });
 
         worldGroup.add(group);
+        registerDistanceCull(group, cx, cz, 36, 0, false);
         colliders.push({
           minX: cx - w * 0.5,
           maxX: cx + w * 0.5,
@@ -1289,37 +1564,30 @@ export function initGame() {
       }
 
       function createParkBlock(bx, bz) {
-        const lawn = new THREE.Mesh(
-          new THREE.BoxGeometry(blockHalfSize * 2 - 5, 0.18, blockHalfSize * 2 - 5),
-          parkLawnMat
-        );
-        lawn.position.set(bx, 0.17, bz);
+        const parkGroup = new THREE.Group();
+        parkGroup.position.set(bx, 0, bz);
+
+        const lawn = new THREE.Mesh(parkLawnGeo, parkLawnMat);
+        lawn.position.y = 0.17;
         lawn.receiveShadow = true;
-        worldGroup.add(lawn);
+        parkGroup.add(lawn);
 
-        const plaza = new THREE.Mesh(
-          new THREE.CylinderGeometry(10, 10.5, 0.22, 24),
-          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 })
-        );
-        plaza.position.set(bx, 0.2, bz);
+        const plaza = new THREE.Mesh(parkPlazaGeo, parkPlazaMat);
+        plaza.position.y = 0.2;
         plaza.receiveShadow = true;
-        worldGroup.add(plaza);
+        parkGroup.add(plaza);
 
-        const basin = new THREE.Mesh(
-          new THREE.CylinderGeometry(4.2, 4.6, 1.1, 20),
-          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
-        );
-        basin.position.set(bx, 0.8, bz);
+        const basin = new THREE.Mesh(parkBasinGeo, parkBasinMat);
+        basin.position.y = 0.8;
         basin.castShadow = true;
-        worldGroup.add(basin);
+        parkGroup.add(basin);
 
-        const water = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.7, 3.7, 0.2, 20),
-          new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.35 })
-        );
-        water.position.set(bx, 1.32, bz);
-        worldGroup.add(water);
+        const water = new THREE.Mesh(parkWaterGeo, parkWaterMat);
+        water.position.y = 1.32;
+        parkGroup.add(water);
 
+        worldGroup.add(parkGroup);
+        registerDistanceCull(parkGroup, bx, bz, 50, 0, false);
         colliders.push({
           minX: bx - 4.6,
           maxX: bx + 4.6,
@@ -1775,40 +2043,20 @@ export function initGame() {
       sidewalkInst.computeBoundingSphere();
       worldGroup.add(sidewalkInst);
 
-      // Batch ALL 60+ Outer Downtown Skyscrapers into just 3 InstancedMesh draw calls!
+      // Spatially Chunked Outer Downtown Skyscrapers for Fast Distance Culling
       const unitTowerGeo = new THREE.BoxGeometry(1, 1, 1);
       unitTowerGeo.translate(0, 0.5, 0);
-      const outerPodiumInst = new THREE.InstancedMesh(unitTowerGeo, skyscraperMats[0].frame, outerTowerSpecs.length);
-      const outerTowerInst = new THREE.InstancedMesh(unitTowerGeo, skyscraperMats[2].glass, outerTowerSpecs.length);
-      const outerCrownInst = new THREE.InstancedMesh(unitTowerGeo, skyscraperMats[3].crown, outerTowerSpecs.length);
-      outerTowerInst.castShadow = true;
-      outerTowerInst.receiveShadow = true;
-      outerPodiumInst.receiveShadow = true;
-
       const towerTints = [
         new THREE.Color(0xffffff),
         new THREE.Color(0xcffafe),
         new THREE.Color(0xe0e7ff),
         new THREE.Color(0xfef3c7),
       ];
+      const outerTowerCells = new Map();
       outerTowerSpecs.forEach((t, i) => {
-        _dummy.position.set(t.x, 0.16, t.z);
-        _dummy.rotation.set(0, 0, 0);
-        _dummy.scale.set(t.w + 1.0, 4.6, t.d + 1.0);
-        _dummy.updateMatrix();
-        outerPodiumInst.setMatrixAt(i, _dummy.matrix);
-
-        _dummy.position.set(t.x, 4.76, t.z);
-        _dummy.scale.set(t.w, t.h - 4.6, t.d);
-        _dummy.updateMatrix();
-        outerTowerInst.setMatrixAt(i, _dummy.matrix);
-        outerTowerInst.setColorAt(i, towerTints[i % towerTints.length]);
-
-        _dummy.position.set(t.x, t.h + 0.16, t.z);
-        _dummy.scale.set(t.w * 0.84, 0.55, t.d * 0.84);
-        _dummy.updateMatrix();
-        outerCrownInst.setMatrixAt(i, _dummy.matrix);
-
+        const key = `${Math.floor(t.x / 200)}_${Math.floor(t.z / 200)}`;
+        if (!outerTowerCells.has(key)) outerTowerCells.set(key, []);
+        outerTowerCells.get(key).push({ t, i });
         colliders.push({
           minX: t.x - (t.w + 1.0) * 0.5,
           maxX: t.x + (t.w + 1.0) * 0.5,
@@ -1817,14 +2065,45 @@ export function initGame() {
           maxY: t.h + 1.5,
         });
       });
-      outerPodiumInst.instanceMatrix.needsUpdate = true;
-      outerTowerInst.instanceMatrix.needsUpdate = true;
-      outerCrownInst.instanceMatrix.needsUpdate = true;
-      outerTowerInst.instanceColor.needsUpdate = true;
-      outerPodiumInst.computeBoundingSphere();
-      outerTowerInst.computeBoundingSphere();
-      outerCrownInst.computeBoundingSphere();
-      worldGroup.add(outerPodiumInst, outerTowerInst, outerCrownInst);
+      outerTowerCells.forEach((items) => {
+        const cellGroup = new THREE.Group();
+        const podiumInst = new THREE.InstancedMesh(unitTowerGeo, skyscraperMats[0].frame, items.length);
+        const towerInst = new THREE.InstancedMesh(unitTowerGeo, skyscraperMats[2].glass, items.length);
+        const crownInst = new THREE.InstancedMesh(unitTowerGeo, skyscraperMats[3].crown, items.length);
+        towerInst.receiveShadow = true;
+        podiumInst.receiveShadow = true;
+        let sx = 0, sz = 0;
+        items.forEach(({ t, i }, idx) => {
+          sx += t.x;
+          sz += t.z;
+          _dummy.position.set(t.x, 0.16, t.z);
+          _dummy.rotation.set(0, 0, 0);
+          _dummy.scale.set(t.w + 1.0, 4.6, t.d + 1.0);
+          _dummy.updateMatrix();
+          podiumInst.setMatrixAt(idx, _dummy.matrix);
+
+          _dummy.position.set(t.x, 4.76, t.z);
+          _dummy.scale.set(t.w, t.h - 4.6, t.d);
+          _dummy.updateMatrix();
+          towerInst.setMatrixAt(idx, _dummy.matrix);
+          towerInst.setColorAt(idx, towerTints[i % towerTints.length]);
+
+          _dummy.position.set(t.x, t.h + 0.16, t.z);
+          _dummy.scale.set(t.w * 0.84, 0.55, t.d * 0.84);
+          _dummy.updateMatrix();
+          crownInst.setMatrixAt(idx, _dummy.matrix);
+        });
+        podiumInst.instanceMatrix.needsUpdate = true;
+        towerInst.instanceMatrix.needsUpdate = true;
+        crownInst.instanceMatrix.needsUpdate = true;
+        towerInst.instanceColor.needsUpdate = true;
+        podiumInst.computeBoundingSphere();
+        towerInst.computeBoundingSphere();
+        crownInst.computeBoundingSphere();
+        cellGroup.add(podiumInst, towerInst, crownInst);
+        worldGroup.add(cellGroup);
+        registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 155, 0, false);
+      });
 
       // Elevated Overpass Bridge along Z = 0 (X = -148 to +148, Deck Y = 6.8m)
       const BRIDGE = {
@@ -1943,6 +2222,7 @@ export function initGame() {
       const AIRPORT = { x: 396, z: 0, width: 34, length: 390 };
       const airportGroup = new THREE.Group();
       worldGroup.add(airportGroup);
+      registerDistanceCull(airportGroup, 385, 0, 220, 0, false);
 
       // Highway connector from X=207, Z=80 across Rail Loop (X=256) into Airport Terminal
       const airportConn = new THREE.Mesh(new THREE.PlaneGeometry(14, 108), roadMatEW);
@@ -2073,6 +2353,7 @@ export function initGame() {
       const HELIPAD = { x: 40, z: -308, size: 30 };
       const helipadGroup = new THREE.Group();
       worldGroup.add(helipadGroup);
+      registerDistanceCull(helipadGroup, HELIPAD.x, -280, 95, 0, false);
 
       const heliConn = new THREE.Mesh(new THREE.PlaneGeometry(14, 92), roadMatNS);
       heliConn.rotation.x = -Math.PI / 2;
@@ -2135,6 +2416,7 @@ export function initGame() {
       const MIL_BASE = { x: -385, z: -30, w: 168, d: 296 };
       const milGroup = new THREE.Group();
       worldGroup.add(milGroup);
+      registerDistanceCull(milGroup, MIL_BASE.x, MIL_BASE.z, 210, 0, false);
 
       // Road connector from West Ave (X=-207, Z=-40) across Railway Loop (X=-256) into Base Gate
       const milConn = new THREE.Mesh(new THREE.PlaneGeometry(14, 100), roadMatEW);
@@ -2241,6 +2523,7 @@ export function initGame() {
       const SPACE_CENTER = { x: 372, z: -372, w: 148, d: 148 };
       const spaceCenterGroup = new THREE.Group();
       worldGroup.add(spaceCenterGroup);
+      registerDistanceCull(spaceCenterGroup, 340, -350, 195, 0, false);
 
       // Access Highway from X=200, Z=-207 North to Z=-360 then East to Space Center
       const spaceRoadNS = new THREE.Mesh(new THREE.PlaneGeometry(14, 165), roadMatNS);
@@ -2567,46 +2850,53 @@ export function initGame() {
       const canopyTopGeo = new THREE.ConeGeometry(1.75, 2.9, 7);
       canopyTopGeo.translate(0, 5.9, 0);
 
-      const trunkInst = new THREE.InstancedMesh(
-        trunkGeo,
-        new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.92 }),
-        treePlacements.length
-      );
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.92 });
       const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-      const canopyLowInst = new THREE.InstancedMesh(canopyLowGeo, canopyMat, treePlacements.length);
-      const canopyTopInst = new THREE.InstancedMesh(canopyTopGeo, canopyMat, treePlacements.length);
-      trunkInst.castShadow = true;
-      canopyLowInst.castShadow = true;
-      canopyTopInst.castShadow = true;
-
       const foliagePalette = [
         new THREE.Color(0x2d8a3e),
         new THREE.Color(0x3a9d46),
         new THREE.Color(0x267534),
         new THREE.Color(0x47ad52),
       ];
+      const cityTreeCells = new Map();
       treePlacements.forEach((tp, idx) => {
-        const s = 0.88 + ((idx * 37) % 30) * 0.01;
-        _dummy.position.set(tp.x, 0, tp.z);
-        _dummy.rotation.set(0, (idx * 1.7) % (Math.PI * 2), 0);
-        _dummy.scale.set(s, s, s);
-        _dummy.updateMatrix();
-        trunkInst.setMatrixAt(idx, _dummy.matrix);
-        canopyLowInst.setMatrixAt(idx, _dummy.matrix);
-        canopyTopInst.setMatrixAt(idx, _dummy.matrix);
-        const tint = foliagePalette[idx % foliagePalette.length];
-        canopyLowInst.setColorAt(idx, tint);
-        canopyTopInst.setColorAt(idx, tint.clone().offsetHSL(0, 0, 0.05));
+        const key = `${Math.floor(tp.x / 200)}_${Math.floor(tp.z / 200)}`;
+        if (!cityTreeCells.has(key)) cityTreeCells.set(key, []);
+        cityTreeCells.get(key).push({ tp, idx });
       });
-      trunkInst.instanceMatrix.needsUpdate = true;
-      canopyLowInst.instanceMatrix.needsUpdate = true;
-      canopyTopInst.instanceMatrix.needsUpdate = true;
-      canopyLowInst.instanceColor.needsUpdate = true;
-      canopyTopInst.instanceColor.needsUpdate = true;
-      trunkInst.computeBoundingSphere();
-      canopyLowInst.computeBoundingSphere();
-      canopyTopInst.computeBoundingSphere();
-      worldGroup.add(trunkInst, canopyLowInst, canopyTopInst);
+      cityTreeCells.forEach((items) => {
+        const cellGroup = new THREE.Group();
+        const tInst = new THREE.InstancedMesh(trunkGeo, trunkMat, items.length);
+        const cLowInst = new THREE.InstancedMesh(canopyLowGeo, canopyMat, items.length);
+        const cTopInst = new THREE.InstancedMesh(canopyTopGeo, canopyMat, items.length);
+        let sx = 0, sz = 0;
+        items.forEach(({ tp, idx }, i) => {
+          sx += tp.x;
+          sz += tp.z;
+          const s = 0.88 + ((idx * 37) % 30) * 0.01;
+          _dummy.position.set(tp.x, 0, tp.z);
+          _dummy.rotation.set(0, (idx * 1.7) % (Math.PI * 2), 0);
+          _dummy.scale.set(s, s, s);
+          _dummy.updateMatrix();
+          tInst.setMatrixAt(i, _dummy.matrix);
+          cLowInst.setMatrixAt(i, _dummy.matrix);
+          cTopInst.setMatrixAt(i, _dummy.matrix);
+          const tint = foliagePalette[idx % foliagePalette.length];
+          cLowInst.setColorAt(i, tint);
+          cTopInst.setColorAt(i, tint.clone().offsetHSL(0, 0, 0.05));
+        });
+        tInst.instanceMatrix.needsUpdate = true;
+        cLowInst.instanceMatrix.needsUpdate = true;
+        cTopInst.instanceMatrix.needsUpdate = true;
+        cLowInst.instanceColor.needsUpdate = true;
+        cTopInst.instanceColor.needsUpdate = true;
+        tInst.computeBoundingSphere();
+        cLowInst.computeBoundingSphere();
+        cTopInst.computeBoundingSphere();
+        cellGroup.add(tInst, cLowInst, cTopInst);
+        worldGroup.add(cellGroup);
+        registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 150, 0, true);
+      });
 
       // -----------------------------------------------------------------------
       // 4G. Massive South Jungle Expedition Highway & Dense Jungle Biome
@@ -2704,6 +2994,7 @@ export function initGame() {
         templeGroup.add(m);
       });
       jungleGroup.add(templeGroup);
+      registerDistanceCull(templeGroup, -145, 690, 45, 0, false);
       colliders.push({ minX: -158, maxX: -132, minZ: 677, maxZ: 703, maxY: 9.0 });
 
       // 5 Tribe Campgrounds with Animated Campfires, Bamboo Huts & Carved Totems
@@ -2793,6 +3084,7 @@ export function initGame() {
         cg.add(totem, totemMask);
 
         jungleGroup.add(cg);
+        registerDistanceCull(cg, camp.x, camp.z, 40, 0, false);
       });
 
       // 680 Instanced Tropical Jungle Trees (4 draw calls) + Local Jungle Colliders
@@ -2835,65 +3127,88 @@ export function initGame() {
       const jFernGeo = new THREE.ConeGeometry(1.75, 1.25, 6);
       jFernGeo.translate(0, 0.55, 0);
 
-      const jTrunkInst = new THREE.InstancedMesh(
-        jTrunkGeo,
-        new THREE.MeshStandardMaterial({ color: 0x4b331d, roughness: 0.95 }),
-        jTreePositions.length
-      );
+      const jTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4b331d, roughness: 0.95 });
       const jLeafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 });
-      const jCrownLowInst = new THREE.InstancedMesh(jCrownLowGeo, jLeafMat, jTreePositions.length);
-      const jCrownTopInst = new THREE.InstancedMesh(jCrownTopGeo, jLeafMat, jTreePositions.length);
-      const jFernInst = new THREE.InstancedMesh(jFernGeo, jLeafMat, jTreePositions.length);
-      jTrunkInst.castShadow = true;
-      jCrownLowInst.castShadow = true;
-
       const jungleFoliagePalette = [
         new THREE.Color(0x15803d),
         new THREE.Color(0x166534),
         new THREE.Color(0x22c55e),
         new THREE.Color(0x4d7c0f),
       ];
+      const jTreeCells = new Map();
       jTreePositions.forEach((tp, idx) => {
-        _dummy.position.set(tp.x, 0, tp.z);
-        _dummy.rotation.set(0, tp.rot, 0);
-        _dummy.scale.set(tp.scale, tp.scale, tp.scale);
-        _dummy.updateMatrix();
-        jTrunkInst.setMatrixAt(idx, _dummy.matrix);
-        jCrownLowInst.setMatrixAt(idx, _dummy.matrix);
-        jCrownTopInst.setMatrixAt(idx, _dummy.matrix);
-        _dummy.position.set(tp.x + Math.cos(tp.rot) * 1.4, 0, tp.z + Math.sin(tp.rot) * 1.4);
-        _dummy.scale.set(tp.scale * 0.8, tp.scale * 0.8, tp.scale * 0.8);
-        _dummy.updateMatrix();
-        jFernInst.setMatrixAt(idx, _dummy.matrix);
-
-        const cTint = jungleFoliagePalette[idx % jungleFoliagePalette.length];
-        jCrownLowInst.setColorAt(idx, cTint);
-        jCrownTopInst.setColorAt(idx, cTint.clone().offsetHSL(0.01, 0, 0.06));
-        jFernInst.setColorAt(idx, cTint.clone().offsetHSL(-0.02, 0.05, 0.04));
+        const key = `${Math.floor(tp.x / 260)}_${Math.floor(tp.z / 260)}`;
+        if (!jTreeCells.has(key)) jTreeCells.set(key, []);
+        jTreeCells.get(key).push({ tp, idx });
       });
-      [jTrunkInst, jCrownLowInst, jCrownTopInst, jFernInst].forEach((inst) => {
-        inst.instanceMatrix.needsUpdate = true;
-        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-        inst.computeBoundingSphere();
-      });
-      jungleGroup.add(jTrunkInst, jCrownLowInst, jCrownTopInst, jFernInst);
+      jTreeCells.forEach((items) => {
+        const cellGroup = new THREE.Group();
+        const jtInst = new THREE.InstancedMesh(jTrunkGeo, jTrunkMat, items.length);
+        const jcLowInst = new THREE.InstancedMesh(jCrownLowGeo, jLeafMat, items.length);
+        const jcTopInst = new THREE.InstancedMesh(jCrownTopGeo, jLeafMat, items.length);
+        const jfInst = new THREE.InstancedMesh(jFernGeo, jLeafMat, items.length);
+        let sx = 0, sz = 0;
+        items.forEach(({ tp, idx }, i) => {
+          sx += tp.x;
+          sz += tp.z;
+          _dummy.position.set(tp.x, 0, tp.z);
+          _dummy.rotation.set(0, tp.rot, 0);
+          _dummy.scale.set(tp.scale, tp.scale, tp.scale);
+          _dummy.updateMatrix();
+          jtInst.setMatrixAt(i, _dummy.matrix);
+          jcLowInst.setMatrixAt(i, _dummy.matrix);
+          jcTopInst.setMatrixAt(i, _dummy.matrix);
+          _dummy.position.set(tp.x + Math.cos(tp.rot) * 1.4, 0, tp.z + Math.sin(tp.rot) * 1.4);
+          _dummy.scale.set(tp.scale * 0.8, tp.scale * 0.8, tp.scale * 0.8);
+          _dummy.updateMatrix();
+          jfInst.setMatrixAt(i, _dummy.matrix);
 
-      // 160 Instanced Mossy Jungle Boulders (1 draw call)
+          const cTint = jungleFoliagePalette[idx % jungleFoliagePalette.length];
+          jcLowInst.setColorAt(i, cTint);
+          jcTopInst.setColorAt(i, cTint.clone().offsetHSL(0.01, 0, 0.06));
+          jfInst.setColorAt(i, cTint.clone().offsetHSL(-0.02, 0.05, 0.04));
+        });
+        [jtInst, jcLowInst, jcTopInst, jfInst].forEach((inst) => {
+          inst.instanceMatrix.needsUpdate = true;
+          if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+          inst.computeBoundingSphere();
+        });
+        cellGroup.add(jtInst, jcLowInst, jcTopInst, jfInst);
+        jungleGroup.add(cellGroup);
+        registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 195, 0, true);
+      });
+
+      // Spatially Chunked Mossy Jungle Boulders
       const rockGeo = new THREE.DodecahedronGeometry(1.45, 0);
-      const rockInst = new THREE.InstancedMesh(rockGeo, templeStoneMat, 160);
+      const rockCells = new Map();
       for (let i = 0; i < 160; i++) {
         const rx = -1380 + nextJHash() * 2760;
         const rz = 400 + nextJHash() * 1840;
         const rs = 0.7 + nextJHash() * 1.5;
-        _dummy.position.set(rx, rs * 0.45, rz);
-        _dummy.rotation.set(nextJHash(), nextJHash(), nextJHash());
-        _dummy.scale.set(rs * 1.3, rs * 0.85, rs);
-        _dummy.updateMatrix();
-        rockInst.setMatrixAt(i, _dummy.matrix);
+        const rot = [nextJHash(), nextJHash(), nextJHash()];
+        const key = `${Math.floor(rx / 300)}_${Math.floor(rz / 300)}`;
+        if (!rockCells.has(key)) rockCells.set(key, []);
+        rockCells.get(key).push({ rx, rz, rs, rot });
       }
-      rockInst.instanceMatrix.needsUpdate = true;
-      rockInst.computeBoundingSphere();
-      jungleGroup.add(rockInst);
+      rockCells.forEach((items) => {
+        const cellGroup = new THREE.Group();
+        const rInst = new THREE.InstancedMesh(rockGeo, templeStoneMat, items.length);
+        let sx = 0, sz = 0;
+        items.forEach((r, idx) => {
+          sx += r.rx;
+          sz += r.rz;
+          _dummy.position.set(r.rx, r.rs * 0.45, r.rz);
+          _dummy.rotation.set(r.rot[0], r.rot[1], r.rot[2]);
+          _dummy.scale.set(r.rs * 1.3, r.rs * 0.85, r.rs);
+          _dummy.updateMatrix();
+          rInst.setMatrixAt(idx, _dummy.matrix);
+        });
+        rInst.instanceMatrix.needsUpdate = true;
+        rInst.computeBoundingSphere();
+        cellGroup.add(rInst);
+        jungleGroup.add(cellGroup);
+        registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 220, 0, true);
+      });
 
       // -----------------------------------------------------------------------
       // 4H. Massive Outer Biomes: West Red-Rock Desert Canyon, North Alpine
@@ -2926,10 +3241,10 @@ export function initGame() {
       desertStrip.receiveShadow = true;
       worldGroup.add(desertStrip);
 
-      // 48 Instanced Red-Rock Canyon Mesas (1 draw call + colliders)
+      // Spatially Chunked Red-Rock Canyon Mesas
       const mesaGeo = new THREE.CylinderGeometry(9, 14, 18, 7);
       const mesaMat = new THREE.MeshStandardMaterial({ color: 0xb4532a, roughness: 0.9 });
-      const mesaInst = new THREE.InstancedMesh(mesaGeo, mesaMat, 48);
+      const mesaCells = new Map();
       for (let i = 0; i < 48; i++) {
         let mx = -640 - ((i * 217) % 1840);
         let mz = -860 + ((i * 313) % 1140);
@@ -2937,11 +3252,9 @@ export function initGame() {
         if (Math.abs(mx + 1420) < 165 && Math.abs(mz + 280) < 45) mz += 85;
         const ms = 0.8 + (i % 5) * 0.45;
         const mh = 18 * ms;
-        _dummy.position.set(mx, mh * 0.5, mz);
-        _dummy.rotation.set(0, i * 0.7, 0);
-        _dummy.scale.set(ms * 1.35, ms, ms * 1.1);
-        _dummy.updateMatrix();
-        mesaInst.setMatrixAt(i, _dummy.matrix);
+        const key = `${Math.floor(mx / 420)}_${Math.floor(mz / 420)}`;
+        if (!mesaCells.has(key)) mesaCells.set(key, []);
+        mesaCells.get(key).push({ mx, mz, ms, mh, rot: i * 0.7 });
         colliders.push({
           minX: mx - 11 * ms,
           maxX: mx + 11 * ms,
@@ -2950,9 +3263,25 @@ export function initGame() {
           maxY: mh + 1,
         });
       }
-      mesaInst.instanceMatrix.needsUpdate = true;
-      mesaInst.computeBoundingSphere();
-      worldGroup.add(mesaInst);
+      mesaCells.forEach((items) => {
+        const cellGroup = new THREE.Group();
+        const mInst = new THREE.InstancedMesh(mesaGeo, mesaMat, items.length);
+        let sx = 0, sz = 0;
+        items.forEach((m, idx) => {
+          sx += m.mx;
+          sz += m.mz;
+          _dummy.position.set(m.mx, m.mh * 0.5, m.mz);
+          _dummy.rotation.set(0, m.rot, 0);
+          _dummy.scale.set(m.ms * 1.35, m.ms, m.ms * 1.1);
+          _dummy.updateMatrix();
+          mInst.setMatrixAt(idx, _dummy.matrix);
+        });
+        mInst.instanceMatrix.needsUpdate = true;
+        mInst.computeBoundingSphere();
+        cellGroup.add(mInst);
+        worldGroup.add(cellGroup);
+        registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 320, 0, false);
+      });
 
       // North Alpine Snow Peaks Biome (Z = -2550 .. -560)
       const SNOW_BOUNDS = { minX: -1450, maxX: 1100, minZ: -2550, maxZ: -560 };
@@ -2978,21 +3307,19 @@ export function initGame() {
       alpinePad.receiveShadow = true;
       worldGroup.add(alpinePad);
 
-      // 65 Instanced Alpine Snow Mountain Peaks
+      // Spatially Chunked Alpine Snow Mountain Peaks
       const peakGeo = new THREE.ConeGeometry(28, 62, 6);
       const peakMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78 });
-      const peakInst = new THREE.InstancedMesh(peakGeo, peakMat, 65);
+      const peakCells = new Map();
       for (let i = 0; i < 65; i++) {
         let px = -1360 + ((i * 293) % 2360);
         const pz = -680 - ((i * 227) % 1760);
         if (Math.abs(px - 40) < 62) px += px < 40 ? -85 : 85;
         const ps = 0.85 + (i % 5) * 0.42;
         const ph = 62 * ps;
-        _dummy.position.set(px, ph * 0.5, pz);
-        _dummy.rotation.set(0, i * 0.5, 0);
-        _dummy.scale.set(ps * 1.4, ps, ps * 1.4);
-        _dummy.updateMatrix();
-        peakInst.setMatrixAt(i, _dummy.matrix);
+        const key = `${Math.floor(px / 440)}_${Math.floor(pz / 440)}`;
+        if (!peakCells.has(key)) peakCells.set(key, []);
+        peakCells.get(key).push({ px, pz, ps, ph, rot: i * 0.5 });
         colliders.push({
           minX: px - 22 * ps,
           maxX: px + 22 * ps,
@@ -3001,9 +3328,25 @@ export function initGame() {
           maxY: ph,
         });
       }
-      peakInst.instanceMatrix.needsUpdate = true;
-      peakInst.computeBoundingSphere();
-      worldGroup.add(peakInst);
+      peakCells.forEach((items) => {
+        const cellGroup = new THREE.Group();
+        const pInst = new THREE.InstancedMesh(peakGeo, peakMat, items.length);
+        let sx = 0, sz = 0;
+        items.forEach((p, idx) => {
+          sx += p.px;
+          sz += p.pz;
+          _dummy.position.set(p.px, p.ph * 0.5, p.pz);
+          _dummy.rotation.set(0, p.rot, 0);
+          _dummy.scale.set(p.ps * 1.4, p.ps, p.ps * 1.4);
+          _dummy.updateMatrix();
+          pInst.setMatrixAt(idx, _dummy.matrix);
+        });
+        pInst.instanceMatrix.needsUpdate = true;
+        pInst.computeBoundingSphere();
+        cellGroup.add(pInst);
+        worldGroup.add(cellGroup);
+        registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 340, 0, false);
+      });
 
       // East Coastal Ocean Bay, Long Sea Causeway Bridge & Harbor Island
       const OCEAN_BOUNDS = { minX: 560, maxX: 2750, minZ: -820, maxZ: 360 };
@@ -3051,6 +3394,7 @@ export function initGame() {
 
       // Harbor Island (X = 1660, Z = 80, radius = 240, Y = 2.4) + Coastal Lighthouse
       const HARBOR_ISLAND = { x: 1660, z: 80, radius: 240, y: 2.4 };
+      const harborGroup = new THREE.Group();
       const harborSand = new THREE.Mesh(
         new THREE.CylinderGeometry(HARBOR_ISLAND.radius, HARBOR_ISLAND.radius + 18, 2.4, 32),
         desertSandMat
@@ -3063,7 +3407,7 @@ export function initGame() {
       );
       harborPlaza.position.set(HARBOR_ISLAND.x, HARBOR_ISLAND.y + 0.02, HARBOR_ISLAND.z);
       harborPlaza.receiveShadow = true;
-      worldGroup.add(harborSand, harborPlaza);
+      harborGroup.add(harborSand, harborPlaza);
 
       const lighthouseBase = new THREE.Mesh(
         new THREE.CylinderGeometry(4.2, 6.4, 36, 12),
@@ -3075,7 +3419,9 @@ export function initGame() {
         new THREE.MeshBasicMaterial({ color: 0xfacc15 })
       );
       lighthouseBeacon.position.set(HARBOR_ISLAND.x + 110, HARBOR_ISLAND.y + 38, HARBOR_ISLAND.z - 80);
-      worldGroup.add(lighthouseBase, lighthouseBeacon);
+      harborGroup.add(lighthouseBase, lighthouseBeacon);
+      worldGroup.add(harborGroup);
+      registerDistanceCull(harborGroup, HARBOR_ISLAND.x, HARBOR_ISLAND.z, 290, 0, false);
       colliders.push({
         minX: HARBOR_ISLAND.x + 110 - 6.4,
         maxX: HARBOR_ISLAND.x + 110 + 6.4,
@@ -3171,11 +3517,12 @@ export function initGame() {
         { x: 40, y: 1.35, z: 610 },
         { x: -145, y: 9.2, z: 690 },
         { x: 290, y: 1.35, z: 980 },
-        // 4 Upper Space Zone Coins (Y = 440)
+        // 5 Upper Space Zone Coins (Y = 440 + Mothership Upper Deck)
         { x: 0, y: SPACE_ZONE_Y + 1.5, z: -140 },
         { x: 185, y: SPACE_ZONE_Y + 1.5, z: -140 },
         { x: -185, y: SPACE_ZONE_Y + 1.5, z: -140 },
         { x: 390, y: SPACE_ZONE_Y + 1.5, z: -140 },
+        { x: 0, y: MOTHERSHIP.upperY + 1.5, z: MOTHERSHIP.z },
         // 3 New Massive Biome Coins (Desert Canyon, Alpine Summit & Harbor Island)
         { x: -1420, y: 1.5, z: -280 },
         { x: 40, y: 1.5, z: -1680 },
@@ -3358,6 +3705,60 @@ export function initGame() {
         depthWrite: false,
       });
       const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.72 });
+      const FACE_STORAGE_KEY = 'jatt3d_custom_face_photo';
+      const faceCanvas = document.createElement('canvas');
+      faceCanvas.width = 256;
+      faceCanvas.height = 256;
+      const faceCtx = faceCanvas.getContext('2d');
+      faceCtx.fillStyle = '#e6b89c';
+      faceCtx.fillRect(0, 0, 256, 256);
+      const faceTex = new THREE.CanvasTexture(faceCanvas);
+      faceTex.colorSpace = THREE.SRGBColorSpace;
+      const faceFrontMat = new THREE.MeshStandardMaterial({
+        map: faceTex,
+        roughness: 0.58,
+      });
+      const headMultiMat = [skinMat, skinMat, skinMat, skinMat, skinMat, faceFrontMat];
+      const playerHeadMeshes = [];
+      const playerShadesMeshes = [];
+      let customFaceActive = false;
+
+      function applyCustomFaceImage(img, persistToStorage = true) {
+        if (!img || !img.width || !img.height) return;
+        const size = Math.min(img.width, img.height);
+        const sx = (img.width - size) * 0.5;
+        const sy = (img.height - size) * 0.42;
+        faceCtx.clearRect(0, 0, 256, 256);
+        faceCtx.drawImage(img, sx, Math.max(0, sy), size, size, 0, 0, 256, 256);
+        faceTex.needsUpdate = true;
+        customFaceActive = true;
+        for (let i = 0; i < playerHeadMeshes.length; i++) {
+          playerHeadMeshes[i].material = headMultiMat;
+        }
+        for (let i = 0; i < playerShadesMeshes.length; i++) {
+          playerShadesMeshes[i].visible = false;
+        }
+        if (persistToStorage) {
+          try {
+            const dataUrl = faceCanvas.toDataURL('image/jpeg', 0.86);
+            window.localStorage.setItem(FACE_STORAGE_KEY, dataUrl);
+          } catch {
+            // Ignore localStorage quota restrictions
+          }
+        }
+      }
+
+      try {
+        const savedFace = window.localStorage.getItem(FACE_STORAGE_KEY);
+        if (savedFace) {
+          const savedFaceImg = new Image();
+          savedFaceImg.onload = () => applyCustomFaceImage(savedFaceImg, false);
+          savedFaceImg.src = savedFace;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
       const jacketMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
       const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.7 });
       const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
@@ -3372,13 +3773,19 @@ export function initGame() {
         torso.castShadow = true;
         const chest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.48, 0.3), shirtMat);
         chest.position.set(0, 0.28, -0.01);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.32), skinMat);
+        const head = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.34, 0.32),
+          customFaceActive ? headMultiMat : skinMat
+        );
         head.position.y = 0.75;
         head.castShadow = true;
+        playerHeadMeshes.push(head);
         const hair = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.14, 0.35), carbonMat);
         hair.position.set(0, 0.91, 0.01);
         const shades = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.06), carbonMat);
         shades.position.set(0, 0.77, -0.16);
+        shades.visible = !customFaceActive;
+        playerShadesMeshes.push(shades);
         g.add(torso, chest, head, hair, shades);
 
         [-0.32, 0.32].forEach((ax) => {
@@ -4432,13 +4839,19 @@ export function initGame() {
         const rChest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 0.28), shirtMat);
         rChest.position.set(0, 1.24, 0.14);
         rChest.rotation.x = -0.38;
-        const rHead = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.3), skinMat);
+        const rHead = new THREE.Mesh(
+          new THREE.BoxGeometry(0.3, 0.32, 0.3),
+          customFaceActive ? headMultiMat : skinMat
+        );
         rHead.position.set(0, 1.59, -0.02);
         rHead.castShadow = true;
+        playerHeadMeshes.push(rHead);
         const rHair = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.13, 0.33), carbonMat);
         rHair.position.set(0, 1.74, -0.01);
         const rShades = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.06), carbonMat);
         rShades.position.set(0, 1.61, -0.17);
+        rShades.visible = !customFaceActive;
+        playerShadesMeshes.push(rShades);
         [-0.28, 0.28].forEach((ax) => {
           const rArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.15), jacketMat);
           rArm.position.set(ax, 1.24, -0.16);
@@ -4540,13 +4953,19 @@ export function initGame() {
         const mChest = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 0.3), shirtMat);
         mChest.position.set(0, 1.18, 0.13);
         mChest.rotation.x = -0.52;
-        const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.3), skinMat);
+        const mHead = new THREE.Mesh(
+          new THREE.BoxGeometry(0.3, 0.32, 0.3),
+          customFaceActive ? headMultiMat : skinMat
+        );
         mHead.position.set(0, 1.5, -0.1);
         mHead.castShadow = true;
+        playerHeadMeshes.push(mHead);
         const mHair = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.13, 0.33), carbonMat);
         mHair.position.set(0, 1.65, -0.09);
         const mShades = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.06), carbonMat);
         mShades.position.set(0, 1.52, -0.26);
+        mShades.visible = !customFaceActive;
+        playerShadesMeshes.push(mShades);
         [-0.3, 0.3].forEach((side) => {
           const mArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.16), jacketMat);
           mArm.position.set(side, 1.16, -0.2);
@@ -5090,6 +5509,7 @@ export function initGame() {
       createVehicleEntity('helicopter', HARBOR_ISLAND.x + 28, HARBOR_ISLAND.y + 0.08, HARBOR_ISLAND.z - 12, Math.PI);
       createVehicleEntity('spacecar', 390, SPACE_ZONE_Y + 0.06, -124, Math.PI / 2);
       createVehicleEntity('spacecar', -390, SPACE_ZONE_Y + 0.06, -124, -Math.PI / 2);
+      createVehicleEntity('spacecar', 96, SPACE_ZONE_Y + 0.08, MOTHERSHIP.z, Math.PI / 2);
 
       // NASA-Style Space Center Fleet (Main Launchpad Rocket + Secondary Pad Rocket + Support Heli)
       createVehicleEntity('rocket', LAUNCHPAD.x, LAUNCHPAD.y, LAUNCHPAD.z, 0);
@@ -5161,9 +5581,13 @@ export function initGame() {
       chest.position.set(0, 1.06, -0.01);
       playerGroup.add(chest);
 
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.32), skinMat);
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.34, 0.32),
+        customFaceActive ? headMultiMat : skinMat
+      );
       head.position.y = 1.56;
       head.castShadow = true;
+      playerHeadMeshes.push(head);
       playerGroup.add(head);
 
       const hair = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.14, 0.35), carbonMat);
@@ -5172,6 +5596,8 @@ export function initGame() {
 
       const shades = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.06), carbonMat);
       shades.position.set(0, 1.58, -0.16);
+      shades.visible = !customFaceActive;
+      playerShadesMeshes.push(shades);
       playerGroup.add(shades);
 
       function makeLeg(xOff) {
@@ -5978,6 +6404,61 @@ export function initGame() {
         };
       });
 
+      // 8 Flying Alien UFO Spaceships orbiting the Mothership & Space Platforms
+      const ufoDiscGeo = new THREE.CylinderGeometry(5.8, 3.6, 1.4, 16);
+      const ufoDomeGeo = new THREE.SphereGeometry(2.5, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+      const ufoRingGeo = new THREE.TorusGeometry(6.3, 0.32, 6, 22);
+      ufoRingGeo.rotateX(Math.PI / 2);
+      const ufoHullMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.84,
+        roughness: 0.22,
+        fog: false,
+      });
+      const ufoGlowPalette = [alienNeonGreenMat, spaceTrimCyanMat, alienNeonMagentaMat];
+      const alienShips = Array.from({ length: 8 }, (_, idx) => {
+        const g = new THREE.Group();
+        const disc = new THREE.Mesh(ufoDiscGeo, ufoHullMat);
+        const dome = new THREE.Mesh(ufoDomeGeo, cockpitGlassMat);
+        dome.position.y = 0.65;
+        const glowRing = new THREE.Mesh(ufoRingGeo, ufoGlowPalette[idx % ufoGlowPalette.length]);
+        glowRing.position.y = 0.05;
+        const bellyLight = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.4, 2.8, 3.2, 10, 1, true),
+          alienBeamMat
+        );
+        bellyLight.position.y = -2.2;
+        g.add(disc, dome, glowRing, bellyLight);
+
+        const isOuterOrbit = idx >= 4;
+        const cx = isOuterOrbit ? 0 : MOTHERSHIP.x;
+        const cz = isOuterOrbit ? -235 : MOTHERSHIP.z;
+        const orbitR = isOuterOrbit ? 220 + (idx % 2) * 85 : 118 + (idx % 2) * 32;
+        const baseY = SPACE_ZONE_Y + 14 + (idx % 4) * 11;
+        const angle = (idx / 8) * Math.PI * 2;
+        const x = cx + Math.cos(angle) * orbitR;
+        const z = cz + Math.sin(angle) * orbitR;
+        g.position.set(x, baseY, z);
+        upperSpaceLiveGroup.add(g);
+
+        return {
+          root: g,
+          glowRing,
+          cx,
+          cz,
+          orbitR,
+          baseY,
+          angle,
+          angularSpeed: (idx % 2 === 0 ? 1 : -1) * (0.24 + (idx % 3) * 0.07),
+          x,
+          y: baseY,
+          z,
+          hp: 120,
+          maxHp: 120,
+          disabledTimer: 0,
+        };
+      });
+
       // =========================================================================
       // 9. Skid Marks Pool, Drift Smoke & Projectiles (Bullets, Shells, Missiles)
       // =========================================================================
@@ -6549,6 +7030,9 @@ export function initGame() {
       const billboardPhotoBtn = document.getElementById('billboardPhotoBtn');
       const billboardPhotoLabel = document.getElementById('billboardPhotoLabel');
       const billboardFileInput = document.getElementById('billboardFileInput');
+      const facePhotoBtn = document.getElementById('facePhotoBtn');
+      const facePhotoLabel = document.getElementById('facePhotoLabel');
+      const faceFileInput = document.getElementById('faceFileInput');
       const minimapCtx = document.getElementById('minimapCanvas').getContext('2d');
 
       if (coinScoreEl) coinScoreEl.textContent = `0 / ${coins.length}`;
@@ -6571,24 +7055,28 @@ export function initGame() {
 
         qualityConfig = isLow
           ? {
-              fogDensityGround: 0.0022,
-              camFarGround: 580,
+              fogDensityGround: 0.0026,
+              camFarGround: 420,
               hemiGround: 0.92,
               activeTrafficCap: 10,
-              trafficRangeSq: 185 * 185,
-              particleMaxActive: 40,
-              explosionParticles: 11,
+              trafficRangeSq: 155 * 155,
+              buildingCullDist: 250,
+              treeCullDist: 230,
+              particleMaxActive: 34,
+              explosionParticles: 9,
               maxSpawnedVehicles: 4,
               allowPolicePointLight: false,
             }
           : {
-              fogDensityGround: 0.00085,
-              camFarGround: 2600,
+              fogDensityGround: 0.00095,
+              camFarGround: 1600,
               hemiGround: 0.68,
-              activeTrafficCap: 24,
-              trafficRangeSq: 380 * 380,
-              particleMaxActive: 80,
-              explosionParticles: 20,
+              activeTrafficCap: 22,
+              trafficRangeSq: 320 * 320,
+              buildingCullDist: 480,
+              treeCullDist: 450,
+              particleMaxActive: 70,
+              explosionParticles: 18,
               maxSpawnedVehicles: 10,
               allowPolicePointLight: true,
             };
@@ -6600,14 +7088,14 @@ export function initGame() {
           sunLight.shadow.map.dispose();
           sunLight.shadow.map = null;
         }
-        const shadowSize = isLow ? 512 : 2048;
-        const sBound = isLow ? 44 : 74;
+        const shadowSize = isLow ? 256 : 1024;
+        const sBound = isLow ? 34 : 58;
         sunLight.shadow.mapSize.set(shadowSize, shadowSize);
         sunLight.shadow.camera.left = -sBound;
         sunLight.shadow.camera.right = sBound;
         sunLight.shadow.camera.top = sBound;
         sunLight.shadow.camera.bottom = -sBound;
-        sunLight.shadow.camera.far = isLow ? 165 : 260;
+        sunLight.shadow.camera.far = isLow ? 140 : 210;
         sunLight.shadow.camera.updateProjectionMatrix();
         renderer.shadowMap.type = isLow ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
         renderer.shadowMap.needsUpdate = true;
@@ -6624,6 +7112,9 @@ export function initGame() {
             if (policeCars[i].sirenLight) policeCars[i].sirenLight.intensity = 0;
           }
         }
+
+        const pRef = activeVehicle || SPAWN;
+        updateDistanceCulling(pRef.x, pRef.y, pRef.z, true);
 
         qualityLabelEl.textContent = isLow ? 'Graphics: Low' : 'Graphics: High';
         qualityBtn.classList.toggle('active', !isLow);
@@ -7579,6 +8070,8 @@ export function initGame() {
       qualityBtn.addEventListener('click', () => {
         initAudio();
         applyGraphicsQuality(graphicsQuality === 'low' ? 'high' : 'low');
+        const p = activeVehicle || footState;
+        updateDistanceCulling(p.x, p.y, p.z, true);
       });
       if (billboardPhotoBtn && billboardFileInput) {
         billboardPhotoBtn.addEventListener('click', () => {
@@ -7601,6 +8094,37 @@ export function initGame() {
               billboardPhotoLabel.textContent = 'Billboard Updated!';
               window.setTimeout(() => {
                 billboardPhotoLabel.textContent = 'Set Billboard Photo';
+              }, 2000);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+          };
+          img.src = objUrl;
+          inputEl.value = '';
+        });
+      }
+      if (facePhotoBtn && faceFileInput) {
+        facePhotoBtn.addEventListener('click', () => {
+          initAudio();
+          if (document.pointerLockElement && document.exitPointerLock) {
+            document.exitPointerLock();
+          }
+          faceFileInput.click();
+        });
+        faceFileInput.addEventListener('change', (e) => {
+          const inputEl = e.target;
+          const file = inputEl && inputEl.files && inputEl.files[0];
+          if (!file) return;
+          const objUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            applyCustomFaceImage(img, true);
+            URL.revokeObjectURL(objUrl);
+            if (facePhotoLabel) {
+              facePhotoLabel.textContent = 'Face Updated!';
+              window.setTimeout(() => {
+                facePhotoLabel.textContent = 'Set Face Photo';
               }, 2000);
             }
           };
@@ -7750,8 +8274,28 @@ export function initGame() {
           return { surfaceY: SPACE_STATION.surfaceY, rampPitch: 0, activeRamp: null, onBridge: false };
         }
 
-        // 4B. Upper Space Zone Floating Platforms & Futuristic Roads (Y = 440)
-        if (currentY >= SPACE_ZONE_Y - 10) {
+        // 4B. Upper Space Zone Floating Platforms, Futuristic Roads & Alien Mothership (Y = 440)
+        if (currentY >= SPACE_ZONE_Y - 12) {
+          const distShip = Math.hypot(x - MOTHERSHIP.x, z - MOTHERSHIP.z);
+          if (distShip <= MOTHERSHIP.upperR + 0.5 && currentY >= MOTHERSHIP.upperY - 2.6) {
+            return { surfaceY: MOTHERSHIP.upperY, rampPitch: 0, activeRamp: null, onBridge: false };
+          }
+          const localZ = z - MOTHERSHIP.z;
+          if (
+            Math.abs(Math.abs(x - MOTHERSHIP.x) - 36) <= 6.2 &&
+            localZ >= -18.4 &&
+            localZ <= 18.4
+          ) {
+            const u = THREE.MathUtils.clamp((18 - localZ) / 36, 0, 1);
+            const rampY = SPACE_ZONE_Y + u * (MOTHERSHIP.upperY - SPACE_ZONE_Y);
+            if (currentY >= rampY - 2.6) {
+              return { surfaceY: rampY, rampPitch: Math.atan2(11.5, 36), activeRamp: null, onBridge: false };
+            }
+          }
+          const distWing = Math.hypot(Math.abs(x - MOTHERSHIP.x) - 100, localZ);
+          if (distShip <= MOTHERSHIP.outerR + 0.5 || distWing <= 24.5) {
+            return { surfaceY: SPACE_ZONE_Y + 0.08, rampPitch: 0, activeRamp: null, onBridge: false };
+          }
           for (let i = 0; i < UPPER_SPACE_PLATFORMS.length; i++) {
             const pf = UPPER_SPACE_PLATFORMS[i];
             if (Math.abs(x - pf.x) <= pf.w * 0.5 && Math.abs(z - pf.z) <= pf.d * 0.5) {
@@ -7806,9 +8350,11 @@ export function initGame() {
 
       function resolvePointCollisions(entity, radius) {
         const ey = entity.y || 0;
-        if (ey > 72) return; // Above tallest city skyline & Alpine peaks
+        if (ey > 72 && ey < SPACE_ZONE_Y - 10) return; // Above tallest city skyline & Alpine peaks
         for (let i = 0; i < colliders.length; i++) {
           const box = colliders[i];
+          if (ey < 200 && box.maxY !== undefined && box.maxY > 200) continue;
+          if (ey >= 200 && (box.maxY === undefined || box.maxY < 200)) continue;
           if (box.maxY !== undefined && ey > box.maxY - 0.25) continue;
           const cx = THREE.MathUtils.clamp(entity.x, box.minX, box.maxX);
           const cz = THREE.MathUtils.clamp(entity.z, box.minZ, box.maxZ);
@@ -8249,14 +8795,15 @@ export function initGame() {
         let bestScore = -1;
         const evalCandidate = (t) => {
           if (t.disabledTimer > 0) return;
+          const targetY = t.y !== undefined ? t.y : 1.0;
           const dx = t.x - jet.x;
-          const dy = 1.0 - jet.y;
+          const dy = targetY - jet.y;
           const dz = t.z - jet.z;
           const dist = Math.hypot(dx, dy, dz);
-          if (dist < 14 || dist > 280) return;
+          if (dist < 14 || dist > 320) return;
           const dot = (dx * fx + dy * fy + dz * fz) / dist;
           if (dot > 0.72) {
-            const score = dot * 2 - dist / 280;
+            const score = dot * 2 - dist / 320;
             if (score > bestScore) {
               bestScore = score;
               best = t;
@@ -8267,9 +8814,10 @@ export function initGame() {
         for (let i = 0; i < trafficCars.length; i++) {
           if (trafficCars[i].active) evalCandidate(trafficCars[i]);
         }
+        for (let i = 0; i < alienShips.length; i++) evalCandidate(alienShips[i]);
         fighterLockedTarget = best;
         if (best) {
-          _projVec.set(best.x, 1.2, best.z).project(camera);
+          _projVec.set(best.x, best.y !== undefined ? best.y : 1.2, best.z).project(camera);
           if (_projVec.z < 1) {
             const sx = (_projVec.x * 0.5 + 0.5) * window.innerWidth;
             const sy = (-_projVec.y * 0.5 + 0.5) * window.innerHeight;
@@ -8888,10 +9436,22 @@ export function initGame() {
           lockonHudEl.classList.remove('active');
         }
 
+        const pActor = activeVehicle || footState;
+        const vehCullSq = Math.pow(qualityConfig.buildingCullDist + 140, 2);
         for (let i = vehicles.length - 1; i >= 0; i--) {
           const v = vehicles[i];
           const isDriving = activeVehicle === v;
           if (v.riderGroup) v.riderGroup.visible = isDriving && !v.destroyed;
+
+          if (!isDriving && !v.destroyed && !v.spec.isTrain) {
+            const vdx = v.x - pActor.x;
+            const vdz = v.z - pActor.z;
+            if (Math.abs(v.y - pActor.y) > 280 || vdx * vdx + vdz * vdz > vehCullSq) {
+              v.root.visible = false;
+              continue;
+            }
+          }
+          v.root.visible = true;
 
           if (v.spec.isPlane) updateAirplaneVehicle(v, isDriving, dt);
           else if (v.spec.isRocket) updateSpaceRocketVehicle(v, isDriving, dt);
@@ -9568,10 +10128,16 @@ export function initGame() {
           npc.root.rotation.y = npc.heading;
         }
 
-        // 4. Upper Space Zone Astronaut NPCs & Futuristic AI Space Cars (Culled while on Ground!)
-        const inUpperSpace = playerPos.y > 220;
+        // 4. Upper Space Zone Astronaut NPCs, AI Space Cars, Mothership Rings & 8 Alien UFOs
+        const inUpperSpace = playerPos.y > 210;
         upperSpaceLiveGroup.visible = inUpperSpace;
         if (inUpperSpace) {
+          mothershipOuterRing.rotation.z = elapsed * 0.42;
+          mothershipMidRing.rotation.z = -elapsed * 0.65;
+          mothershipUpperRing.rotation.z = elapsed * 0.95;
+          coreCrystal.rotation.y = elapsed * 1.4;
+          coreCrystal.position.y = 6.2 + Math.sin(elapsed * 2.4) * 0.65;
+
           for (let i = 0; i < spaceNpcs.length; i++) {
             const sn = spaceNpcs[i];
             const dx = sn.targetX - sn.x;
@@ -9629,6 +10195,23 @@ export function initGame() {
             sc.root.position.set(sc.x, SPACE_ZONE_Y + 0.08, sc.z);
             sc.root.rotation.y = sc.heading;
           }
+
+          for (let i = 0; i < alienShips.length; i++) {
+            const ufo = alienShips[i];
+            if (ufo.disabledTimer > 0) {
+              ufo.disabledTimer -= dt;
+              ufo.root.visible = false;
+              continue;
+            }
+            ufo.root.visible = true;
+            ufo.angle += ufo.angularSpeed * dt;
+            ufo.x = ufo.cx + Math.cos(ufo.angle) * ufo.orbitR;
+            ufo.z = ufo.cz + Math.sin(ufo.angle) * ufo.orbitR;
+            ufo.y = ufo.baseY + Math.sin(elapsed * 1.9 + i * 1.2) * 2.2;
+            ufo.root.position.set(ufo.x, ufo.y, ufo.z);
+            ufo.root.rotation.y = -ufo.angle + (ufo.angularSpeed > 0 ? Math.PI : 0);
+            ufo.glowRing.rotation.z = elapsed * 2.6 + i;
+          }
         }
       }
 
@@ -9640,7 +10223,7 @@ export function initGame() {
 
           if (b.isHoming && b.targetRef && b.targetRef.disabledTimer <= 0) {
             const tx = b.targetRef.x - b.mesh.position.x;
-            const ty = 1.0 - b.mesh.position.y;
+            const ty = (b.targetRef.y !== undefined ? b.targetRef.y : 1.0) - b.mesh.position.y;
             const tz = b.targetRef.z - b.mesh.position.z;
             const dist = Math.hypot(tx, ty, tz) || 1;
             const spd = 112;
@@ -9707,7 +10290,7 @@ export function initGame() {
                 footState.z += b.vz * 0.05;
               }
             }
-          } else if (!hit && by < 36) {
+          } else if (!hit && (by < 36 || by > SPACE_ZONE_Y - 12)) {
             const hitRadius = isExplosive ? 3.2 : b.isSniper ? 2.5 : 2.1;
             const checkVehHit = (veh) => {
               if (Math.hypot(bx - veh.x, bz - veh.z) < hitRadius && Math.abs(by - 1.1) < 2.6) {
@@ -9722,12 +10305,33 @@ export function initGame() {
               }
               return false;
             };
-            for (let t = 0; t < trafficCars.length; t++) {
-              if (trafficCars[t].active && checkVehHit(trafficCars[t])) break;
+            if (by < 36) {
+              for (let t = 0; t < trafficCars.length; t++) {
+                if (trafficCars[t].active && checkVehHit(trafficCars[t])) break;
+              }
+              if (!hit) {
+                for (let t = 0; t < policeCars.length; t++) {
+                  if (checkVehHit(policeCars[t])) break;
+                }
+              }
             }
-            if (!hit) {
-              for (let t = 0; t < policeCars.length; t++) {
-                if (checkVehHit(policeCars[t])) break;
+            if (!hit && by > SPACE_ZONE_Y - 12) {
+              for (let u = 0; u < alienShips.length; u++) {
+                const ufo = alienShips[u];
+                if (
+                  ufo.disabledTimer <= 0 &&
+                  Math.hypot(bx - ufo.x, bz - ufo.z) < hitRadius + 5.6 &&
+                  Math.abs(by - ufo.y) < 4.4
+                ) {
+                  hit = true;
+                  ufo.hp -= isExplosive ? 120 : b.isSniper ? 65 : 24;
+                  if (ufo.hp <= 0) {
+                    ufo.disabledTimer = 14.0;
+                    ufo.hp = ufo.maxHp;
+                    triggerExplosion(ufo.x, ufo.y, ufo.z);
+                  }
+                  break;
+                }
               }
             }
             if (!hit) {
@@ -9907,12 +10511,12 @@ export function initGame() {
           const nowMs = performance.now();
           if (activeVehicle) {
             if (
-              speedMag > 4 &&
+              speedMag > 2.2 &&
               !camOrbit.rightDragging &&
               camOrbit.touchId === null &&
-              nowMs - camOrbit.lastUserLookTime > 2200
+              nowMs - camOrbit.lastUserLookTime > 750
             ) {
-              camOrbit.vehOffsetYaw = dampAngle(camOrbit.vehOffsetYaw, 0, 2.2, dt);
+              camOrbit.vehOffsetYaw = dampAngle(camOrbit.vehOffsetYaw, 0, 3.0, dt);
             }
             const worldCamYaw = wrapAngle(actor.heading + camOrbit.vehOffsetYaw);
             const wfx = -Math.sin(worldCamYaw);
@@ -9939,6 +10543,17 @@ export function initGame() {
             _camDesiredPos.set(cx, cy, cz);
             _camDesiredTarget.set(actor.x + wfx * 5.0, actor.y + pivotY, actor.z + wfz * 5.0);
           } else {
+            const isFiringOrAiming =
+              footState.recoilTimer > 0 || (isPointerDown && !spawnerOpen && !weaponWheelOpen);
+            if (
+              footState.speed > 0.5 &&
+              !isFiringOrAiming &&
+              !camOrbit.rightDragging &&
+              camOrbit.touchId === null &&
+              nowMs - camOrbit.lastUserLookTime > 550
+            ) {
+              camOrbit.yaw = dampAngle(camOrbit.yaw, footState.heading, 3.6, dt);
+            }
             footState.camYaw = camOrbit.yaw;
             const wfx = -Math.sin(camOrbit.yaw);
             const wfz = -Math.cos(camOrbit.yaw);
@@ -10355,7 +10970,19 @@ export function initGame() {
             ctx.fill();
           }
         } else {
-          // Upper Space Zone Floating Platforms & Futuristic Space Roads
+          // Upper Space Zone Floating Platforms, Futuristic Roads & Alien Mothership
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(toMapX(MOTHERSHIP.x), toMapY(MOTHERSHIP.z), MOTHERSHIP.outerR * scale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(toMapX(MOTHERSHIP.x), toMapY(MOTHERSHIP.z), MOTHERSHIP.upperR * scale, 0, Math.PI * 2);
+          ctx.stroke();
+
           ctx.fillStyle = '#1e293b';
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 1.2;
@@ -10378,6 +11005,13 @@ export function initGame() {
           ctx.fillStyle = '#38bdf8';
           for (let i = 0; i < spaceTrafficCars.length; i++) {
             ctx.fillRect(toMapX(spaceTrafficCars[i].x) - 1.8, toMapY(spaceTrafficCars[i].z) - 1.8, 3.6, 3.6);
+          }
+          ctx.fillStyle = '#4ade80';
+          for (let i = 0; i < alienShips.length; i++) {
+            if (alienShips[i].disabledTimer > 0) continue;
+            ctx.beginPath();
+            ctx.arc(toMapX(alienShips[i].x), toMapY(alienShips[i].z), 2.8, 0, Math.PI * 2);
+            ctx.fill();
           }
         }
 
@@ -10556,6 +11190,8 @@ export function initGame() {
 
         updateAllVehicles(dt);
         updateFootPhysics(dt);
+        const pActor = activeVehicle || footState;
+        updateDistanceCulling(pActor.x, pActor.y, pActor.z);
         updateTrafficAndPolice(dt, elapsed);
         updateJungleAndSpaceEntities(dt, elapsed);
         updateBullets(dt);
@@ -10564,7 +11200,7 @@ export function initGame() {
         updateCamera(dt);
 
         // Smooth Atmospheric-to-Outer-Space Sky, Fog & Dynamic Render Distance
-        const altY = Math.max((activeVehicle || footState).y, camera.position.y);
+        const altY = Math.max(pActor.y, camera.position.y);
         const spaceMix = THREE.MathUtils.smoothstep(altY, 95, 310);
         const targetFar = THREE.MathUtils.lerp(qualityConfig.camFarGround, 2600, spaceMix);
         if (Math.abs(camera.far - targetFar) > 6) {
