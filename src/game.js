@@ -424,6 +424,210 @@ export function initGame() {
       });
       spaceGroup.add(stationGroup);
 
+      // -----------------------------------------------------------------------
+      // Upper Space Zone (Y = 440): Floating Platforms, Futuristic Space Roads &
+      // Sky Ascent Guidance Rings (Reachable with Fighter Jet & Space Rocket)
+      // -----------------------------------------------------------------------
+      const SPACE_ZONE_Y = 440;
+      const UPPER_SPACE_PLATFORMS = [
+        { id: 'alpha', x: 0, z: -140, w: 144, d: 144, y: SPACE_ZONE_Y },
+        { id: 'beta', x: 185, z: -140, w: 112, d: 112, y: SPACE_ZONE_Y },
+        { id: 'gamma', x: -185, z: -140, w: 112, d: 112, y: SPACE_ZONE_Y },
+        { id: 'north', x: 0, z: -325, w: 116, d: 116, y: SPACE_ZONE_Y },
+      ];
+      const UPPER_SPACE_ROADS = [
+        { x: 0, z: -140, w: 482, d: 16 },     // East-West Space Boulevard
+        { x: 0, z: -228, w: 16, d: 306 },     // North-South Central Space Highway
+        { x: 0, z: -325, w: 386, d: 16 },     // North Skyway Connector
+        { x: -185, z: -232.5, w: 16, d: 185 },// West Skyway Link
+        { x: 185, z: -232.5, w: 16, d: 185 }, // East Skyway Link
+      ];
+
+      function makeSpaceRoadTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#090e1c';
+        ctx.fillRect(0, 0, 512, 512);
+        // Subtle hexagonal tech decking grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 2;
+        for (let g = 0; g <= 512; g += 64) {
+          ctx.beginPath();
+          ctx.moveTo(0, g);
+          ctx.lineTo(512, g);
+          ctx.stroke();
+        }
+        // Bright neon cyan outer mag-lev rails
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(14, 0, 12, 512);
+        ctx.fillRect(486, 0, 12, 512);
+        // Electric sky-blue & gold dashed center energy lane
+        for (let y = 16; y < 512; y += 64) {
+          ctx.fillStyle = y % 128 === 16 ? '#7dd3fc' : '#facc15';
+          ctx.fillRect(249, y, 14, 34);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = maxAnisotropy;
+        return tex;
+      }
+
+      const spaceDeckMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.72,
+        roughness: 0.28,
+        fog: false,
+      });
+      const spaceTrimCyanMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 1.85,
+        roughness: 0.2,
+        fog: false,
+      });
+      const spaceThrusterMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        fog: false,
+      });
+      const spaceRoadBaseTex = makeSpaceRoadTexture();
+      const spaceRoadMatNS = new THREE.MeshStandardMaterial({
+        map: spaceRoadBaseTex.clone(),
+        emissive: 0x075985,
+        emissiveIntensity: 0.35,
+        metalness: 0.55,
+        roughness: 0.32,
+        fog: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      spaceRoadMatNS.map.needsUpdate = true;
+      spaceRoadMatNS.map.repeat.set(1, 16);
+
+      const spaceRoadMatEW = new THREE.MeshStandardMaterial({
+        map: spaceRoadBaseTex.clone(),
+        emissive: 0x075985,
+        emissiveIntensity: 0.35,
+        metalness: 0.55,
+        roughness: 0.32,
+        fog: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      spaceRoadMatEW.map.needsUpdate = true;
+      spaceRoadMatEW.map.repeat.set(1, 22);
+
+      // Composite Multi-Part Floating Orbital Space Platforms
+      const platformGroup = new THREE.Group();
+      UPPER_SPACE_PLATFORMS.forEach((pf, idx) => {
+        const pg = new THREE.Group();
+        pg.position.set(pf.x, pf.y, pf.z);
+
+        // 1. Primary deck slab + beveled under-hull
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(pf.w, 4.2, pf.d), spaceDeckMat);
+        slab.position.y = -2.1;
+        slab.receiveShadow = true;
+        pg.add(slab);
+
+        const belly = new THREE.Mesh(
+          new THREE.CylinderGeometry(pf.w * 0.36, pf.w * 0.16, 12, 8),
+          stationMetalMat
+        );
+        belly.position.y = -10.2;
+        pg.add(belly);
+
+        // 2. Glowing Anti-Gravity Thruster Core & Halo Ring
+        const thrusterHalo = new THREE.Mesh(
+          new THREE.TorusGeometry(pf.w * 0.28, 1.4, 8, 24),
+          spaceThrusterMat
+        );
+        thrusterHalo.rotation.x = Math.PI / 2;
+        thrusterHalo.position.y = -15.5;
+        pg.add(thrusterHalo);
+
+        // 3. Neon Perimeter Rim Strips
+        const rimN = new THREE.Mesh(new THREE.BoxGeometry(pf.w + 1.2, 0.7, 0.9), spaceTrimCyanMat);
+        rimN.position.set(0, 0.25, -pf.d * 0.5);
+        const rimS = rimN.clone();
+        rimS.position.z = pf.d * 0.5;
+        const rimW = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, pf.d + 1.2), spaceTrimCyanMat);
+        rimW.position.set(-pf.w * 0.5, 0.25, 0);
+        const rimE = rimW.clone();
+        rimE.position.x = pf.w * 0.5;
+        pg.add(rimN, rimS, rimW, rimE);
+
+        // 4. Corner Energy Pylons + Futuristic Holo-Arch on Alpha Hub
+        const cornerOffX = pf.w * 0.44;
+        const cornerOffZ = pf.d * 0.44;
+        [
+          [-cornerOffX, -cornerOffZ],
+          [cornerOffX, -cornerOffZ],
+          [-cornerOffX, cornerOffZ],
+          [cornerOffX, cornerOffZ],
+        ].forEach(([cx, cz]) => {
+          const pylon = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 14, 6), stationMetalMat);
+          pylon.position.set(cx, 7, cz);
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(1.9, 0), spaceTrimCyanMat);
+          orb.position.set(cx, 15.6, cz);
+          pg.add(pylon, orb);
+        });
+
+        if (idx === 0) {
+          // Futuristic Starport Gateway Arch & Control Spire on Alpha Hub
+          const arch = new THREE.Mesh(new THREE.TorusGeometry(26, 1.6, 8, 24, Math.PI), spaceTrimCyanMat);
+          arch.position.set(0, 0, -44);
+          pg.add(arch);
+          const spire = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 4.4, 34, 8), stationMetalMat);
+          spire.position.set(-48, 17, 42);
+          const spireTop = new THREE.Mesh(new THREE.OctahedronGeometry(3.8, 0), spaceTrimCyanMat);
+          spireTop.position.set(-48, 36, 42);
+          pg.add(spire, spireTop);
+        }
+
+        platformGroup.add(pg);
+      });
+
+      // Futuristic Glowing Space Roads connecting the Floating Platforms
+      UPPER_SPACE_ROADS.forEach((sr) => {
+        const isEW = sr.w > sr.d;
+        const length = isEW ? sr.w : sr.d;
+        const roadDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(sr.w, 1.2, sr.d),
+          spaceDeckMat
+        );
+        roadDeck.position.set(sr.x, SPACE_ZONE_Y - 0.6, sr.z);
+        platformGroup.add(roadDeck);
+
+        const roadTop = new THREE.Mesh(
+          new THREE.PlaneGeometry(isEW ? sr.d : sr.w, length),
+          isEW ? spaceRoadMatEW : spaceRoadMatNS
+        );
+        roadTop.rotation.set(-Math.PI / 2, 0, isEW ? Math.PI / 2 : 0);
+        roadTop.position.set(sr.x, SPACE_ZONE_Y + 0.06, sr.z);
+        platformGroup.add(roadTop);
+      });
+
+      // 4 Sky Ascent Guidance Rings leading straight up to the Upper Space Zone (for Fighter Jet & Rocket)
+      const skyRingGeo = new THREE.TorusGeometry(19, 0.75, 8, 28);
+      skyRingGeo.rotateX(Math.PI / 2);
+      [145, 235, 325, 405].forEach((ry) => {
+        const ring = new THREE.Mesh(skyRingGeo, spaceThrusterMat);
+        ring.position.set(0, ry, -140);
+        platformGroup.add(ring);
+      });
+
+      spaceGroup.add(platformGroup);
+      const upperSpaceLiveGroup = new THREE.Group();
+      scene.add(upperSpaceLiveGroup);
+
 
       // =========================================================================
       // 3. Detailed Procedural Textures (Memory-Scaled for Mobile RAM Savings)
@@ -734,9 +938,9 @@ export function initGame() {
       scene.add(worldGroup);
 
       const grassTex = makeGrassTexture();
-      grassTex.repeat.set(185, 185);
+      grassTex.repeat.set(420, 420);
       const terrain = new THREE.Mesh(
-        new THREE.PlaneGeometry(2320, 2320),
+        new THREE.PlaneGeometry(5200, 5200),
         new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92 })
       );
       terrain.rotation.x = -Math.PI / 2;
@@ -2311,23 +2515,25 @@ export function initGame() {
         if (x > -482 && x < -200 && z > -195 && z < 135) return true; // Military Base + road
         if (x > 186 && x < 460 && z > -460 && z < -220) return true; // Space Center + highway
         if (Math.abs(z - 80) < 15 && x > 200 && x < 330) return true; // Airport highway
+        if (Math.abs(x - 40) < 20 && z > 200 && z < 560) return true; // South Jungle Highway
+        if (z > 350 && Math.abs(x) < 980) return true; // Dense Jungle Biome
         return false;
       }
 
-      // Instanced Outer Hills (1 draw call for all 64 scenic hills!)
-      const hillGeo = new THREE.ConeGeometry(34, 20, 7);
+      // Instanced Outer Hills (1 draw call for expanded 3x horizon!)
+      const hillGeo = new THREE.ConeGeometry(42, 24, 7);
       const hillMat = new THREE.MeshStandardMaterial({ color: 0x3e8237, roughness: 0.94 });
       const hillMatrices = [];
-      for (let i = 0; i < 64; i++) {
-        const ang = (i / 64) * Math.PI * 2;
-        const r = 495 + (i % 4) * 44;
+      for (let i = 0; i < 84; i++) {
+        const ang = (i / 84) * Math.PI * 2;
+        const r = 980 + (i % 5) * 76;
         const hx = Math.cos(ang) * r;
         const hz = Math.sin(ang) * r;
         if (isInSpecialZone(hx, hz)) continue;
-        const s = 1.05 + (i % 5) * 0.35;
-        _dummy.position.set(hx, 9 * s * 0.55, hz);
+        const s = 1.15 + (i % 5) * 0.4;
+        _dummy.position.set(hx, 11 * s * 0.55, hz);
         _dummy.rotation.set(0, ang, 0);
-        _dummy.scale.set(s * 1.7, s, s * 1.5);
+        _dummy.scale.set(s * 1.85, s, s * 1.65);
         _dummy.updateMatrix();
         hillMatrices.push(_dummy.matrix.clone());
       }
@@ -2337,10 +2543,10 @@ export function initGame() {
       hillInst.computeBoundingSphere();
       worldGroup.add(hillInst);
 
-      // Abundant Outer Perimeter Trees (all instanced in 3 draw calls!)
-      for (let i = 0; i < 240; i++) {
-        const ang = (i / 240) * Math.PI * 2 + (i % 3) * 0.03;
-        const r = 278 + (i % 9) * 21;
+      // Abundant Outer Perimeter Trees across 3x Open World (all instanced in 3 draw calls!)
+      for (let i = 0; i < 320; i++) {
+        const ang = (i / 320) * Math.PI * 2 + (i % 3) * 0.03;
+        const r = 520 + (i % 11) * 48;
         const tx = Math.cos(ang) * r;
         const tz = Math.sin(ang) * r;
         if (!isInSpecialZone(tx, tz)) {
@@ -2395,6 +2601,293 @@ export function initGame() {
       canopyLowInst.computeBoundingSphere();
       canopyTopInst.computeBoundingSphere();
       worldGroup.add(trunkInst, canopyLowInst, canopyTopInst);
+
+      // -----------------------------------------------------------------------
+      // 4G. South Jungle Expedition Highway & Dense Jungle Biome
+      //     (X = -960..+960, Z = 380..1360) with River, Temple, 440 Instanced
+      //     Tropical Trees, 5 Animated Campfires & Tribe Huts
+      // -----------------------------------------------------------------------
+      const JUNGLE_BOUNDS = { minX: -960, maxX: 960, minZ: 380, maxZ: 1360 };
+      const jungleGroup = new THREE.Group();
+      worldGroup.add(jungleGroup);
+
+      // South Jungle Highway connecting Downtown (X=40, Z=207) -> Jungle Trailhead (X=40, Z=540)
+      const jungleHighway = new THREE.Mesh(new THREE.PlaneGeometry(14, 333), roadMatNS);
+      jungleHighway.rotation.x = -Math.PI / 2;
+      jungleHighway.position.set(40, 0.045, 373.5);
+      jungleHighway.receiveShadow = true;
+      jungleGroup.add(jungleHighway);
+
+      const trailheadPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(18, 19, 0.14, 20),
+        concreteMat
+      );
+      trailheadPad.position.set(40, 0.06, 540);
+      trailheadPad.receiveShadow = true;
+      jungleGroup.add(trailheadPad);
+
+      function makeJungleFloorTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1f4d27';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 3600; i++) {
+          const x = (i * 89) % 256;
+          const y = (i * 151) % 256;
+          ctx.fillStyle =
+            i % 4 === 0
+              ? '#183d1f'
+              : i % 4 === 1
+              ? '#2a5f2f'
+              : i % 4 === 2
+              ? '#364a22'
+              : '#143318';
+          ctx.fillRect(x, y, 2 + (i % 3), 2 + ((i >> 1) % 3));
+        }
+        const tex = canvasToTexture(c, { repeat: true });
+        tex.repeat.set(96, 52);
+        return tex;
+      }
+
+      const jungleFloorMat = new THREE.MeshStandardMaterial({
+        map: makeJungleFloorTexture(),
+        roughness: 0.96,
+      });
+      const jungleFloor = new THREE.Mesh(new THREE.PlaneGeometry(1920, 980), jungleFloorMat);
+      jungleFloor.rotation.x = -Math.PI / 2;
+      jungleFloor.position.set(0, 0.025, 870);
+      jungleFloor.receiveShadow = true;
+      jungleGroup.add(jungleFloor);
+
+      // Jungle River cutting East-West at Z = 835 + Timber Bridge at X = 40
+      const riverMat = new THREE.MeshStandardMaterial({
+        color: 0x0e7490,
+        roughness: 0.18,
+        metalness: 0.35,
+      });
+      const jungleRiver = new THREE.Mesh(new THREE.PlaneGeometry(1420, 36), riverMat);
+      jungleRiver.rotation.x = -Math.PI / 2;
+      jungleRiver.position.set(0, 0.032, 835);
+      jungleGroup.add(jungleRiver);
+
+      const riverBridgeDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 0.16, 40),
+        new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88 })
+      );
+      riverBridgeDeck.position.set(40, 0.06, 835);
+      riverBridgeDeck.receiveShadow = true;
+      jungleGroup.add(riverBridgeDeck);
+
+      // Ancient Stepped Stone Jungle Temple Ruin (-145, Z = 690)
+      const templeStoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 });
+      const mossStoneMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.94 });
+      const templeGroup = new THREE.Group();
+      templeGroup.position.set(-145, 0.05, 690);
+      [
+        { w: 28, h: 1.8, d: 28, y: 0.9, mat: templeStoneMat },
+        { w: 20, h: 1.8, d: 20, y: 2.7, mat: mossStoneMat },
+        { w: 12, h: 2.0, d: 12, y: 4.6, mat: templeStoneMat },
+        { w: 6.5, h: 2.4, d: 6.5, y: 6.8, mat: mossStoneMat },
+      ].forEach((tier) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(tier.w, tier.h, tier.d), tier.mat);
+        m.position.y = tier.y;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        templeGroup.add(m);
+      });
+      jungleGroup.add(templeGroup);
+      colliders.push({ minX: -158, maxX: -132, minZ: 677, maxZ: 703, maxY: 9.0 });
+
+      // 5 Tribe Campgrounds with Animated Campfires, Bamboo Huts & Carved Totems
+      const JUNGLE_CAMPS = [
+        { x: -240, z: 560 },
+        { x: 220, z: 620 },
+        { x: -360, z: 940 },
+        { x: 290, z: 980 },
+        { x: 15, z: 1140 },
+      ];
+      const campFires = [];
+      const bambooMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.88 });
+      const thatchMat = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.94 });
+      const charredLogMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.95 });
+      const flameOuterMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const flameInnerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const emberMat = new THREE.MeshStandardMaterial({
+        color: 0xdc2626,
+        emissive: 0xea580c,
+        emissiveIntensity: 2.2,
+      });
+
+      JUNGLE_CAMPS.forEach((camp, cIdx) => {
+        const cg = new THREE.Group();
+        cg.position.set(camp.x, 0.04, camp.z);
+
+        // Campfire stone ring + crossed logs + ember pit + 2 flame cones
+        const ringStones = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.22, 6, 10), templeStoneMat);
+        ringStones.rotation.x = Math.PI / 2;
+        ringStones.position.y = 0.16;
+        const emberBed = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.95, 0.14, 10), emberMat);
+        emberBed.position.y = 0.08;
+        cg.add(ringStones, emberBed);
+
+        for (let l = 0; l < 4; l++) {
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.8, 6), charredLogMat);
+          log.position.y = 0.28;
+          log.rotation.z = Math.PI / 2 - 0.32;
+          log.rotation.y = (l * Math.PI) / 4;
+          cg.add(log);
+        }
+
+        const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.2, 7), flameOuterMat);
+        flameOuter.position.y = 1.15;
+        const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.5, 6), flameInnerMat);
+        flameInner.position.y = 0.95;
+        cg.add(flameOuter, flameInner);
+
+        let fireLight = null;
+        if (cIdx < 3) {
+          fireLight = new THREE.PointLight(0xff7722, 4.2, 26, 1.8);
+          fireLight.position.set(0, 2.2, 0);
+          cg.add(fireLight);
+        }
+        campFires.push({ flameOuter, flameInner, fireLight, phase: cIdx * 1.3 });
+
+        // 2 Composite Bamboo Tribe Huts flanking campfire
+        [
+          { dx: -7.5, dz: -5.5, rot: 0.6 },
+          { dx: 7.5, dz: -4.5, rot: -0.7 },
+        ].forEach((hut) => {
+          const hg = new THREE.Group();
+          hg.position.set(hut.dx, 0, hut.dz);
+          hg.rotation.y = hut.rot;
+          const wall = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 2.8, 8), bambooMat);
+          wall.position.y = 1.4;
+          wall.castShadow = true;
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.4, 8), thatchMat);
+          roof.position.y = 3.9;
+          roof.castShadow = true;
+          hg.add(wall, roof);
+          cg.add(hg);
+          colliders.push({
+            minX: camp.x + hut.dx - 2.3,
+            maxX: camp.x + hut.dx + 2.3,
+            minZ: camp.z + hut.dz - 2.3,
+            maxZ: camp.z + hut.dz + 2.3,
+            maxY: 5.5,
+          });
+        });
+
+        // Carved Wooden Tribe Totem Pole
+        const totem = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 5.2, 7), bambooMat);
+        totem.position.set(0, 2.6, -7.8);
+        const totemMask = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.6), thatchMat);
+        totemMask.position.set(0, 4.2, -7.6);
+        cg.add(totem, totemMask);
+
+        jungleGroup.add(cg);
+      });
+
+      // 440 Instanced Tropical Jungle Trees (4 draw calls) + Local Jungle Colliders
+      const jungleTreeColliders = [];
+      const jTreePositions = [];
+      let jSeed = 1337;
+      const nextJHash = () => {
+        jSeed = (jSeed * 1664525 + 1013904223) >>> 0;
+        return jSeed / 4294967296;
+      };
+      let attempts = 0;
+      while (jTreePositions.length < 440 && attempts < 1400) {
+        attempts++;
+        const tx = -880 + nextJHash() * 1760;
+        const tz = 392 + nextJHash() * 930;
+        if (Math.abs(tx - 40) < 16 && tz < 565) continue; // Keep jungle highway & trailhead clear
+        if (Math.abs(tz - 835) < 23) continue; // Keep jungle river clear
+        if (Math.abs(tx + 145) < 24 && Math.abs(tz - 690) < 24) continue; // Keep temple clear
+        let nearCamp = false;
+        for (let c = 0; c < JUNGLE_CAMPS.length; c++) {
+          if (Math.hypot(tx - JUNGLE_CAMPS[c].x, tz - JUNGLE_CAMPS[c].z) < 18) {
+            nearCamp = true;
+            break;
+          }
+        }
+        if (nearCamp) continue;
+        const scale = 1.05 + nextJHash() * 0.95;
+        jTreePositions.push({ x: tx, z: tz, scale, rot: nextJHash() * Math.PI * 2 });
+        jungleTreeColliders.push({ x: tx, z: tz, r: 0.68 * scale });
+      }
+
+      const jTrunkGeo = new THREE.CylinderGeometry(0.42, 0.78, 7.2, 7);
+      jTrunkGeo.translate(0, 3.6, 0);
+      const jCrownLowGeo = new THREE.DodecahedronGeometry(3.5, 0);
+      jCrownLowGeo.scale(1.25, 0.55, 1.25);
+      jCrownLowGeo.translate(0, 7.4, 0);
+      const jCrownTopGeo = new THREE.DodecahedronGeometry(2.4, 0);
+      jCrownTopGeo.scale(1.15, 0.58, 1.15);
+      jCrownTopGeo.translate(0, 9.2, 0);
+      const jFernGeo = new THREE.ConeGeometry(1.75, 1.25, 6);
+      jFernGeo.translate(0, 0.55, 0);
+
+      const jTrunkInst = new THREE.InstancedMesh(
+        jTrunkGeo,
+        new THREE.MeshStandardMaterial({ color: 0x4b331d, roughness: 0.95 }),
+        jTreePositions.length
+      );
+      const jLeafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 });
+      const jCrownLowInst = new THREE.InstancedMesh(jCrownLowGeo, jLeafMat, jTreePositions.length);
+      const jCrownTopInst = new THREE.InstancedMesh(jCrownTopGeo, jLeafMat, jTreePositions.length);
+      const jFernInst = new THREE.InstancedMesh(jFernGeo, jLeafMat, jTreePositions.length);
+      jTrunkInst.castShadow = true;
+      jCrownLowInst.castShadow = true;
+
+      const jungleFoliagePalette = [
+        new THREE.Color(0x15803d),
+        new THREE.Color(0x166534),
+        new THREE.Color(0x22c55e),
+        new THREE.Color(0x4d7c0f),
+      ];
+      jTreePositions.forEach((tp, idx) => {
+        _dummy.position.set(tp.x, 0, tp.z);
+        _dummy.rotation.set(0, tp.rot, 0);
+        _dummy.scale.set(tp.scale, tp.scale, tp.scale);
+        _dummy.updateMatrix();
+        jTrunkInst.setMatrixAt(idx, _dummy.matrix);
+        jCrownLowInst.setMatrixAt(idx, _dummy.matrix);
+        jCrownTopInst.setMatrixAt(idx, _dummy.matrix);
+        _dummy.position.set(tp.x + Math.cos(tp.rot) * 1.4, 0, tp.z + Math.sin(tp.rot) * 1.4);
+        _dummy.scale.set(tp.scale * 0.8, tp.scale * 0.8, tp.scale * 0.8);
+        _dummy.updateMatrix();
+        jFernInst.setMatrixAt(idx, _dummy.matrix);
+
+        const cTint = jungleFoliagePalette[idx % jungleFoliagePalette.length];
+        jCrownLowInst.setColorAt(idx, cTint);
+        jCrownTopInst.setColorAt(idx, cTint.clone().offsetHSL(0.01, 0, 0.06));
+        jFernInst.setColorAt(idx, cTint.clone().offsetHSL(-0.02, 0.05, 0.04));
+      });
+      [jTrunkInst, jCrownLowInst, jCrownTopInst, jFernInst].forEach((inst) => {
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+      });
+      jungleGroup.add(jTrunkInst, jCrownLowInst, jCrownTopInst, jFernInst);
+
+      // 110 Instanced Mossy Jungle Boulders (1 draw call)
+      const rockGeo = new THREE.DodecahedronGeometry(1.45, 0);
+      const rockInst = new THREE.InstancedMesh(rockGeo, templeStoneMat, 110);
+      for (let i = 0; i < 110; i++) {
+        const rx = -860 + nextJHash() * 1720;
+        const rz = 400 + nextJHash() * 900;
+        const rs = 0.7 + nextJHash() * 1.5;
+        _dummy.position.set(rx, rs * 0.45, rz);
+        _dummy.rotation.set(nextJHash(), nextJHash(), nextJHash());
+        _dummy.scale.set(rs * 1.3, rs * 0.85, rs);
+        _dummy.updateMatrix();
+        rockInst.setMatrixAt(i, _dummy.matrix);
+      }
+      rockInst.instanceMatrix.needsUpdate = true;
+      rockInst.computeBoundingSphere();
+      jungleGroup.add(rockInst);
 
       // =========================================================================
       // 5. Five Road Jump Ramps & 20 Glowing Golden Coins (City + Space)
@@ -2477,6 +2970,14 @@ export function initGame() {
         // 2 Outer Space Coins (Moon Base & Orbital Space Station!)
         { x: MOON_BASE.x, y: MOON_BASE.surfaceY + 1.5, z: MOON_BASE.z },
         { x: SPACE_STATION.x, y: SPACE_STATION.surfaceY + 1.5, z: SPACE_STATION.z },
+        // 3 Dense Jungle Biome Coins
+        { x: 40, y: 1.35, z: 610 },
+        { x: -145, y: 9.2, z: 690 },
+        { x: 290, y: 1.35, z: 980 },
+        // 3 Upper Space Zone Coins (Y = 440)
+        { x: 0, y: SPACE_ZONE_Y + 1.5, z: -140 },
+        { x: 185, y: SPACE_ZONE_Y + 1.5, z: -140 },
+        { x: -185, y: SPACE_ZONE_Y + 1.5, z: -140 },
       ];
 
       const coinOuterGeo = new THREE.TorusGeometry(0.95, 0.22, 12, 28);
@@ -3954,6 +4455,102 @@ export function initGame() {
         return { root, body, wheels, tailMat, riderGroup };
       }
 
+      const spaceCarHullMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe2e8f0,
+        metalness: 0.78,
+        roughness: 0.16,
+        clearcoat: 1.0,
+        fog: false,
+      });
+      const spaceCarAccentMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.65,
+        metalness: 0.6,
+        roughness: 0.25,
+        fog: false,
+      });
+      const spaceCarGlowMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        fog: false,
+      });
+
+      function buildSpaceCar() {
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        body.rotation.order = 'YXZ';
+        root.add(body);
+
+        // 1. Sleek Wedge Aero-Hull
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.54, 4.35), spaceCarHullMat);
+        chassis.position.y = 0.56;
+        chassis.castShadow = true;
+        body.add(chassis);
+
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.34, 1.15), spaceCarAccentMat);
+        nose.position.set(0, 0.48, -2.18);
+        nose.rotation.x = 0.16;
+        body.add(nose);
+
+        // 2. Seated Pilot inside Bubble Canopy
+        const riderGroup = buildSeatedPlayerMesh('cockpit');
+        riderGroup.position.set(-0.32, 0.58, 0.1);
+        riderGroup.scale.setScalar(0.84);
+        body.add(riderGroup);
+
+        const bubbleCanopy = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.48, 1.85), cockpitGlassMat);
+        bubbleCanopy.position.set(0, 1.04, 0.08);
+        bubbleCanopy.renderOrder = 2;
+        body.add(bubbleCanopy);
+
+        // 3. Twin Delta Energy Fins & Ion Spoiler
+        [-0.96, 0.96].forEach((fx) => {
+          const pod = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 3.3), spaceCarAccentMat);
+          pod.position.set(fx, 0.54, 0.25);
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 1.1), spaceCarHullMat);
+          fin.position.set(fx, 0.92, 1.55);
+          fin.rotation.x = -0.25;
+          body.add(pod, fin);
+        });
+
+        const ionWing = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.07, 0.36), spaceCarGlowMat);
+        ionWing.position.set(0, 1.14, 1.98);
+        body.add(ionWing);
+
+        // 4. Ion Thruster Tailbar & Under-Chassis Hover Repulsors
+        const tailMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 2.2,
+          fog: false,
+        });
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.16, 0.12), tailMat);
+        tailBar.position.set(0, 0.62, 2.2);
+        const noseLed = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.09, 0.09), spaceCarGlowMat);
+        noseLed.position.set(0, 0.52, -2.72);
+        body.add(tailBar, noseLed);
+
+        const wheels = [];
+        [
+          { x: -0.96, z: -1.35, isFront: true },
+          { x: 0.96, z: -1.35, isFront: true },
+          { x: -0.96, z: 1.35, isFront: false },
+          { x: 0.96, z: 1.35, isFront: false },
+        ].forEach((wc) => {
+          const steerPivot = new THREE.Group();
+          steerPivot.position.set(wc.x, 0.36, wc.z);
+          const spinGroup = new THREE.Group();
+          const magRim = new THREE.Mesh(tireGeo, spaceCarAccentMat);
+          const magCore = new THREE.Mesh(rimGeo, spaceCarGlowMat);
+          spinGroup.add(magRim, magCore);
+          steerPivot.add(spinGroup);
+          root.add(steerPivot);
+          wheels.push({ steerPivot, spinGroup, isFront: wc.isFront });
+        });
+
+        return { root, body, wheels, tailMat, riderGroup };
+      }
+
       const VEHICLE_SPECS = {
         car: {
           label: 'Sports Car',
@@ -3966,6 +4563,19 @@ export function initGame() {
           mass: 1.2,
           camDist: 9.6,
           camHeight: 4.2,
+          canDrift: true,
+        },
+        spacecar: {
+          label: 'Space Car',
+          maxSpeed: 64,
+          maxReverse: 20,
+          accel: 42,
+          turnRate: 2.8,
+          wheelRadius: 0.38,
+          radius: 1.75,
+          mass: 1.15,
+          camDist: 10.2,
+          camHeight: 4.4,
           canDrift: true,
         },
         fighter: {
@@ -4135,6 +4745,7 @@ export function initGame() {
       function createVehicleEntity(type, x, y, z, heading, opts = {}) {
         let model;
         if (type === 'car') model = buildSportsCar();
+        else if (type === 'spacecar') model = buildSpaceCar();
         else if (type === 'fighter') model = buildFighterJet();
         else if (type === 'rocket') model = buildSpaceRocket();
         else if (type === 'train') model = buildTrainLocomotive();
@@ -4190,13 +4801,21 @@ export function initGame() {
       const SPAWN = { x: 40, y: 0.06, z: 54, heading: 0 };
       const starterCar = createVehicleEntity('car', SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.heading);
 
-      // Extra Sports Cars around Downtown & Airport Terminal
+      // Extra Sports Cars around Downtown, Airport Terminal & Jungle Trailhead
       [
         { x: 120, y: 0.05, z: 54, h: 0 },
         { x: -120, y: 0.05, z: -54, h: Math.PI },
         { x: 200, y: 0.05, z: 140, h: -Math.PI / 2 },
         { x: 332, y: 0.1, z: 74, h: 0 },
+        { x: 52, y: 0.06, z: 534, h: Math.PI },
       ].forEach((p) => createVehicleEntity('car', p.x, p.y, p.z, p.h));
+
+      // Parked Rideable Space Cars in the Upper Space Zone (Y = 440)
+      [
+        { x: 28, y: SPACE_ZONE_Y + 0.06, z: -116, h: Math.PI / 2 },
+        { x: 185, y: SPACE_ZONE_Y + 0.06, z: -124, h: 0 },
+        { x: -185, y: SPACE_ZONE_Y + 0.06, z: -124, h: 0 },
+      ].forEach((p) => createVehicleEntity('spacecar', p.x, p.y, p.z, p.h));
 
       // International Airport Fleet (2 Widebody Passenger Airliners + 2 Stunt Airplanes + Airport Heli)
       createVehicleEntity('airliner', 356, 0.1, -92, -Math.PI / 3);
@@ -4250,6 +4869,7 @@ export function initGame() {
         { x: -109, y: 0.16, z: -80, h: -Math.PI / 2 },
         { x: 189.5, y: 0.16, z: -140, h: 0 },
         { x: -189.5, y: 0.16, z: 140, h: Math.PI },
+        { x: 28, y: 0.16, z: 538, h: Math.PI },
       ].forEach((p) => createVehicleEntity('motorcycle', p.x, p.y, p.z, p.h));
 
       [
@@ -4716,6 +5336,377 @@ export function initGame() {
       });
 
       // =========================================================================
+      // 8B. Roaming 3D Dinosaurs, Hostile Jungle Tribe Warriors,
+      //     Upper Space Zone Astronaut NPCs & AI Space Cars
+      // =========================================================================
+      const dinoTorsoGeo = new THREE.BoxGeometry(1.5, 1.4, 2.8);
+      const dinoNeckGeo = new THREE.BoxGeometry(0.8, 1.35, 0.9);
+      const dinoHeadGeo = new THREE.BoxGeometry(0.95, 0.72, 1.45);
+      const dinoJawGeo = new THREE.BoxGeometry(0.84, 0.28, 1.25);
+      const dinoTailGeo = new THREE.ConeGeometry(0.55, 3.0, 6);
+      dinoTailGeo.rotateX(Math.PI / 2);
+      const dinoLegGeo = new THREE.BoxGeometry(0.45, 1.35, 0.52);
+      const dinoHornGeo = new THREE.ConeGeometry(0.14, 0.9, 6);
+      dinoHornGeo.rotateX(-Math.PI / 2);
+      const dinoPlateGeo = new THREE.BoxGeometry(0.14, 0.65, 0.55);
+
+      const dinoPredatorMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.8 });
+      const dinoRaptorMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.76 });
+      const dinoTrikeMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.84 });
+      const dinoStegoMat = new THREE.MeshStandardMaterial({ color: 0x115e59, roughness: 0.82 });
+      const dinoBellyMat = new THREE.MeshStandardMaterial({ color: 0xd9f99d, roughness: 0.88 });
+      const dinoEyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+      function buildDinosaurMesh(kind) {
+        const root = new THREE.Group();
+        const bodyGroup = new THREE.Group();
+        const isPredator = kind === 'trex' || kind === 'raptor';
+        const s = kind === 'trex' ? 1.55 : kind === 'raptor' ? 0.88 : kind === 'triceratops' ? 1.22 : 1.18;
+        bodyGroup.scale.setScalar(s);
+        root.add(bodyGroup);
+
+        const mainMat =
+          kind === 'trex'
+            ? dinoPredatorMat
+            : kind === 'raptor'
+            ? dinoRaptorMat
+            : kind === 'triceratops'
+            ? dinoTrikeMat
+            : dinoStegoMat;
+
+        const torso = new THREE.Mesh(dinoTorsoGeo, mainMat);
+        torso.position.set(0, 1.85, 0);
+        if (isPredator) torso.rotation.x = 0.28;
+        torso.castShadow = true;
+        bodyGroup.add(torso);
+
+        const belly = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.5, 2.2), dinoBellyMat);
+        belly.position.set(0, 1.32, 0.05);
+        if (isPredator) belly.rotation.x = 0.28;
+        bodyGroup.add(belly);
+
+        // Tail Pivot
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 1.85, 1.3);
+        const tail = new THREE.Mesh(dinoTailGeo, mainMat);
+        tail.position.z = 1.45;
+        tailGroup.add(tail);
+        bodyGroup.add(tailGroup);
+
+        // Neck + Skull + Hinged Jaw
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, isPredator ? 2.85 : 1.95, isPredator ? -1.45 : -1.55);
+        if (isPredator) {
+          const neck = new THREE.Mesh(dinoNeckGeo, mainMat);
+          neck.position.set(0, -0.35, 0.28);
+          neck.rotation.x = 0.45;
+          headGroup.add(neck);
+        }
+        const skull = new THREE.Mesh(dinoHeadGeo, mainMat);
+        skull.position.set(0, 0.16, -0.45);
+        skull.castShadow = true;
+        headGroup.add(skull);
+
+        const jawGroup = new THREE.Group();
+        jawGroup.position.set(0, -0.14, -0.1);
+        const jaw = new THREE.Mesh(dinoJawGeo, dinoBellyMat);
+        jaw.position.set(0, -0.06, -0.45);
+        jawGroup.add(jaw);
+        headGroup.add(jawGroup);
+
+        [-0.44, 0.44].forEach((ex) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), dinoEyeMat);
+          eye.position.set(ex, 0.3, -0.62);
+          headGroup.add(eye);
+        });
+
+        if (kind === 'triceratops') {
+          const frill = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.3, 0.22), mainMat);
+          frill.position.set(0, 0.55, 0.18);
+          frill.rotation.x = -0.25;
+          headGroup.add(frill);
+          [-0.45, 0.45].forEach((hx) => {
+            const horn = new THREE.Mesh(dinoHornGeo, dinoBellyMat);
+            horn.position.set(hx, 0.42, -1.35);
+            headGroup.add(horn);
+          });
+        } else if (kind === 'stegosaurus') {
+          for (let p = -1; p <= 1; p++) {
+            const plate = new THREE.Mesh(dinoPlateGeo, dinoRaptorMat);
+            plate.position.set(0, 2.75, p * 0.85);
+            plate.rotation.x = p * 0.18;
+            bodyGroup.add(plate);
+          }
+        }
+        bodyGroup.add(headGroup);
+
+        // Articulated Legs
+        const makeDinoLeg = (lx, lz) => {
+          const legPivot = new THREE.Group();
+          legPivot.position.set(lx, 1.3, lz);
+          const legMesh = new THREE.Mesh(dinoLegGeo, mainMat);
+          legMesh.position.y = -0.65;
+          legMesh.castShadow = true;
+          legPivot.add(legMesh);
+          bodyGroup.add(legPivot);
+          return legPivot;
+        };
+        const legBL = makeDinoLeg(-0.62, 0.82);
+        const legBR = makeDinoLeg(0.62, 0.82);
+        const legFL = isPredator ? null : makeDinoLeg(-0.62, -0.82);
+        const legFR = isPredator ? null : makeDinoLeg(0.62, -0.82);
+
+        scene.add(root);
+        return { root, bodyGroup, jawGroup, tailGroup, legBL, legBR, legFL, legFR, scale: s, isPredator };
+      }
+
+      const DINO_SPAWNS = [
+        { kind: 'trex', x: -90, z: 620 },
+        { kind: 'trex', x: 140, z: 920 },
+        { kind: 'raptor', x: 130, z: 545 },
+        { kind: 'raptor', x: -245, z: 760 },
+        { kind: 'raptor', x: 185, z: 1090 },
+        { kind: 'triceratops', x: -75, z: 745 },
+        { kind: 'triceratops', x: 265, z: 780 },
+        { kind: 'triceratops', x: -310, z: 1080 },
+        { kind: 'stegosaurus', x: 85, z: 675 },
+        { kind: 'stegosaurus', x: -165, z: 960 },
+      ];
+      const dinosaurs = DINO_SPAWNS.map((ds, idx) => {
+        const meshData = buildDinosaurMesh(ds.kind);
+        const h = (idx * 1.1) % (Math.PI * 2);
+        meshData.root.position.set(ds.x, 0.04, ds.z);
+        meshData.root.rotation.y = h;
+        return {
+          ...meshData,
+          kind: ds.kind,
+          x: ds.x,
+          z: ds.z,
+          homeX: ds.x,
+          homeZ: ds.z,
+          heading: h,
+          patrolTarget: { x: ds.x + 25, z: ds.z + 18 },
+          stride: idx * 0.7,
+          hp: ds.kind === 'trex' ? 8 : 5,
+          maxHp: ds.kind === 'trex' ? 8 : 5,
+          disabledTimer: 0,
+          aggroTimer: 0,
+          roarCooldown: 0,
+          attackCooldown: 0,
+        };
+      });
+
+      // Hostile Jungle Tribe Warriors guarding the 5 Campfires
+      const tribeSkinMat = new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.78 });
+      const tribePaintMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 });
+      const tribeMaskMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+      const tribeSpearMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.85 });
+
+      function buildTribeNpcMesh() {
+        const root = new THREE.Group();
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.64, 0.28), tribeSkinMat);
+        torso.position.y = 1.05;
+        torso.castShadow = true;
+        const warStripe = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.3), tribePaintMat);
+        warStripe.position.y = 1.14;
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.38, 8), thatchMat);
+        skirt.position.y = 0.68;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.32), tribeSkinMat);
+        head.position.y = 1.56;
+        const mask = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.08), tribeMaskMat);
+        mask.position.set(0, 1.57, -0.15);
+        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.26), tribePaintMat);
+        crest.position.set(0, 1.84, 0.02);
+        root.add(torso, warStripe, skirt, head, mask, crest);
+
+        const makeLimb = (x, y, w, h, d) => {
+          const p = new THREE.Group();
+          p.position.set(x, y, 0);
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), tribeSkinMat);
+          m.position.y = -h * 0.5;
+          p.add(m);
+          root.add(p);
+          return p;
+        };
+        const leftLeg = makeLimb(-0.13, 0.7, 0.17, 0.68, 0.18);
+        const rightLeg = makeLimb(0.13, 0.7, 0.17, 0.68, 0.18);
+        const rightArm = makeLimb(0.33, 1.32, 0.15, 0.52, 0.15);
+        const spearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.25, 6), tribeSpearMat);
+        spearShaft.rotation.x = Math.PI / 2;
+        spearShaft.position.set(0, -0.45, -0.38);
+        const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.32, 6), flameOuterMat);
+        spearTip.rotation.x = -Math.PI / 2;
+        spearTip.position.set(0, -0.45, -1.58);
+        rightArm.add(spearShaft, spearTip);
+
+        scene.add(root);
+        return { root, leftLeg, rightLeg, rightArm };
+      }
+
+      const tribeNpcs = [];
+      JUNGLE_CAMPS.forEach((camp, cIdx) => {
+        const count = cIdx === 4 ? 3 : 2;
+        for (let k = 0; k < count; k++) {
+          const ang = (k / count) * Math.PI * 2 + cIdx * 0.6;
+          const sx = camp.x + Math.cos(ang) * 4.5;
+          const sz = camp.z + Math.sin(ang) * 4.5;
+          const meshData = buildTribeNpcMesh();
+          meshData.root.position.set(sx, 0.04, sz);
+          tribeNpcs.push({
+            ...meshData,
+            campX: camp.x,
+            campZ: camp.z,
+            x: sx,
+            z: sz,
+            heading: ang + Math.PI / 2,
+            orbitAng: ang,
+            stride: k * 1.4,
+            hp: 3,
+            disabledTimer: 0,
+            throwCooldown: 1.5 + k * 0.8,
+          });
+        }
+      });
+
+      // Upper Space Zone Astronaut Space NPCs (inside upperSpaceLiveGroup for fast ground culling!)
+      const astroSuitMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.35,
+        metalness: 0.25,
+        fog: false,
+      });
+      const astroVisorMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf59e0b,
+        metalness: 0.9,
+        roughness: 0.1,
+        fog: false,
+      });
+      const astroPackMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        metalness: 0.55,
+        roughness: 0.3,
+        fog: false,
+      });
+
+      function buildSpaceNpcMesh() {
+        const root = new THREE.Group();
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.66, 0.34), astroSuitMat);
+        torso.position.y = 1.08;
+        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.48, 0.22), astroPackMat);
+        pack.position.set(0, 1.12, 0.24);
+        const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), astroSuitMat);
+        helmet.position.y = 1.62;
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.16), astroVisorMat);
+        visor.position.set(0, 1.62, -0.14);
+        root.add(torso, pack, helmet, visor);
+
+        const makeAstroLimb = (x, y, h, isArm) => {
+          const p = new THREE.Group();
+          p.position.set(x, y, 0);
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(isArm ? 0.16 : 0.2, h, isArm ? 0.16 : 0.22),
+            astroSuitMat
+          );
+          m.position.y = -h * 0.5;
+          p.add(m);
+          root.add(p);
+          return p;
+        };
+        const leftLeg = makeAstroLimb(-0.14, 0.74, 0.72, false);
+        const rightLeg = makeAstroLimb(0.14, 0.74, 0.72, false);
+        const leftArm = makeAstroLimb(-0.36, 1.34, 0.52, true);
+        const rightArm = makeAstroLimb(0.36, 1.34, 0.52, true);
+
+        upperSpaceLiveGroup.add(root);
+        return { root, leftLeg, rightLeg, leftArm, rightArm };
+      }
+
+      const SPACE_NPC_HOME_PLATFORMS = [
+        UPPER_SPACE_PLATFORMS[0],
+        UPPER_SPACE_PLATFORMS[0],
+        UPPER_SPACE_PLATFORMS[0],
+        UPPER_SPACE_PLATFORMS[0],
+        UPPER_SPACE_PLATFORMS[1],
+        UPPER_SPACE_PLATFORMS[1],
+        UPPER_SPACE_PLATFORMS[2],
+        UPPER_SPACE_PLATFORMS[2],
+        UPPER_SPACE_PLATFORMS[3],
+        UPPER_SPACE_PLATFORMS[3],
+      ];
+      const spaceNpcs = SPACE_NPC_HOME_PLATFORMS.map((pf, idx) => {
+        const meshData = buildSpaceNpcMesh();
+        const ox = ((idx % 3) - 1) * 18;
+        const oz = ((idx % 2) * 2 - 1) * 16;
+        meshData.root.position.set(pf.x + ox, SPACE_ZONE_Y + 0.04, pf.z + oz);
+        return {
+          ...meshData,
+          pf,
+          x: pf.x + ox,
+          z: pf.z + oz,
+          targetX: pf.x - ox,
+          targetZ: pf.z - oz,
+          heading: idx * 0.9,
+          stride: idx,
+        };
+      });
+
+      // Autonomous AI Space Cars cruising UPPER_SPACE_ROADS (Y = 440) inside upperSpaceLiveGroup
+      const spaceTrafficLoops = [
+        [
+          { x: -185, z: -140 },
+          { x: 185, z: -140 },
+          { x: 185, z: -325 },
+          { x: -185, z: -325 },
+        ],
+        [
+          { x: 0, z: -140 },
+          { x: 185, z: -140 },
+          { x: 185, z: -325 },
+          { x: 0, z: -325 },
+        ],
+        [
+          { x: -185, z: -325 },
+          { x: 0, z: -325 },
+          { x: 0, z: -140 },
+          { x: -185, z: -140 },
+        ],
+      ];
+      const spaceTrafficColors = [0x38bdf8, 0xa855f7, 0x22d3ee, 0xfacc15, 0xf43f5e, 0x34d399];
+      const spaceTrafficCars = spaceTrafficColors.map((col, idx) => {
+        const loop = spaceTrafficLoops[idx % spaceTrafficLoops.length];
+        const wpIdx = idx % loop.length;
+        const nextIdx = (wpIdx + 1) % loop.length;
+        const sx = loop[wpIdx].x;
+        const sz = loop[wpIdx].z;
+        const h = Math.atan2(-(loop[nextIdx].x - sx), -(loop[nextIdx].z - sz));
+
+        const root = new THREE.Group();
+        const hull = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 0.56, 4.2),
+          new THREE.MeshStandardMaterial({ color: col, metalness: 0.72, roughness: 0.22, fog: false })
+        );
+        hull.position.y = 0.56;
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.44, 1.75), cockpitGlassMat);
+        canopy.position.set(0, 1.02, 0.08);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.12, 3.6), spaceCarGlowMat);
+        strip.position.y = 0.34;
+        root.add(hull, canopy, strip);
+        root.position.set(sx, SPACE_ZONE_Y + 0.08, sz);
+        root.rotation.y = h;
+        upperSpaceLiveGroup.add(root);
+
+        return {
+          root,
+          loop,
+          targetWp: nextIdx,
+          x: sx,
+          z: sz,
+          heading: h,
+          speed: 22 + (idx % 3) * 4,
+        };
+      });
+
+      // =========================================================================
       // 9. Skid Marks Pool, Drift Smoke & Projectiles (Bullets, Shells, Missiles)
       // =========================================================================
       const SKID_POOL_SIZE = 220;
@@ -4807,6 +5798,7 @@ export function initGame() {
           isRocket: false,
           isHoming: false,
           isSniper: false,
+          isEnemySpear: false,
           targetRef: null,
         });
       }
@@ -5075,6 +6067,22 @@ export function initGame() {
         osc.stop(now + 0.17);
       }
 
+      function playDinoRoarSound() {
+        if (!sfxEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(92, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.42);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.46);
+      }
+
       function updateRadioAudio(nowMs) {
         if (!sfxEnabled || !audioCtx || radioIdx === 0 || !activeVehicle) return;
         const station = RADIO_STATIONS[radioIdx];
@@ -5173,6 +6181,7 @@ export function initGame() {
       const controlsLegendEl = document.getElementById('controlsLegend');
       const spawnerOverlayEl = document.getElementById('spawnerOverlay');
       const victoryBannerEl = document.getElementById('victoryBanner');
+      const victoryTitleEl = document.getElementById('victoryTitle');
       const victoryTimeEl = document.getElementById('victoryTime');
       const lockonHudEl = document.getElementById('lockonHud');
       const touchControlsEl = document.getElementById('touchControls');
@@ -5530,6 +6539,7 @@ export function initGame() {
         'car',
         'motorcycle',
         'bicycle',
+        'spacecar',
       ];
 
       function findNearestTrackS(px, pz) {
@@ -5570,8 +6580,8 @@ export function initGame() {
         const fx = -Math.sin(actor.heading);
         const fz = -Math.cos(actor.heading);
         const forwardDist = type === 'fighter' || type === 'airplane' || type === 'rocket' ? 13.5 : 8.5;
-        const sx = THREE.MathUtils.clamp(actor.x + fx * forwardDist, -490, 490);
-        const sz = THREE.MathUtils.clamp(actor.z + fz * forwardDist, -490, 490);
+        const sx = THREE.MathUtils.clamp(actor.x + fx * forwardDist, -1450, 1450);
+        const sz = THREE.MathUtils.clamp(actor.z + fz * forwardDist, -1450, 1450);
         const g = sampleGroundBridgeRamp(sx, sz, actor.y);
         const spawnHeading = actor.heading + Math.PI / 2;
 
@@ -5640,7 +6650,8 @@ export function initGame() {
             return;
           }
           if (spawnerOpen && e.code.startsWith('Digit')) {
-            const idx = Number(e.code.replace('Digit', '')) - 1;
+            const rawDigit = Number(e.code.replace('Digit', ''));
+            const idx = rawDigit === 0 ? 9 : rawDigit - 1;
             if (idx >= 0 && idx < SPAWN_KEYS.length) {
               spawnVehicleInFront(SPAWN_KEYS[idx]);
               return;
@@ -6015,6 +7026,22 @@ export function initGame() {
           return { surfaceY: SPACE_STATION.surfaceY, rampPitch: 0, activeRamp: null, onBridge: false };
         }
 
+        // 4B. Upper Space Zone Floating Platforms & Futuristic Roads (Y = 440)
+        if (currentY >= SPACE_ZONE_Y - 10) {
+          for (let i = 0; i < UPPER_SPACE_PLATFORMS.length; i++) {
+            const pf = UPPER_SPACE_PLATFORMS[i];
+            if (Math.abs(x - pf.x) <= pf.w * 0.5 && Math.abs(z - pf.z) <= pf.d * 0.5) {
+              return { surfaceY: SPACE_ZONE_Y + 0.06, rampPitch: 0, activeRamp: null, onBridge: false };
+            }
+          }
+          for (let i = 0; i < UPPER_SPACE_ROADS.length; i++) {
+            const sr = UPPER_SPACE_ROADS[i];
+            if (Math.abs(x - sr.x) <= sr.w * 0.5 && Math.abs(z - sr.z) <= sr.d * 0.5) {
+              return { surfaceY: SPACE_ZONE_Y + 0.06, rampPitch: 0, activeRamp: null, onBridge: false };
+            }
+          }
+        }
+
         // 5. Road Jump Ramps
         for (let i = 0; i < ramps.length; i++) {
           const r = ramps[i];
@@ -6089,6 +7116,32 @@ export function initGame() {
             }
           }
         }
+        // Spatial fast-skip: resolve dense Jungle tree trunk collisions only inside Jungle biome
+        if (ey < 14 && entity.z > 340) {
+          for (let i = 0; i < jungleTreeColliders.length; i++) {
+            const tr = jungleTreeColliders[i];
+            const minR = radius + tr.r;
+            const dx = entity.x - tr.x;
+            const dz = entity.z - tr.z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < minR * minR) {
+              const d = Math.sqrt(d2) || 0.01;
+              const nx = dx / d;
+              const nz = dz / d;
+              const pen = minR - d;
+              entity.x += nx * pen;
+              entity.z += nz * pen;
+              if (entity.vx !== undefined) {
+                const vn = entity.vx * nx + entity.vz * nz;
+                if (vn < 0) {
+                  playBumpSound(-vn);
+                  entity.vx -= 1.2 * vn * nx;
+                  entity.vz -= 1.2 * vn * nz;
+                }
+              }
+            }
+          }
+        }
       }
 
       function fireWeapon() {
@@ -6155,6 +7208,31 @@ export function initGame() {
           }
           for (let t = 0; t < policeCars.length && !punched; t++) {
             punched = hitPunch(policeCars[t]);
+          }
+          for (let d = 0; d < dinosaurs.length && !punched; d++) {
+            const dino = dinosaurs[d];
+            if (dino.disabledTimer <= 0 && Math.hypot(px - dino.x, pz - dino.z) < 3.6) {
+              punched = true;
+              dino.hp -= 1;
+              dino.aggroTimer = 14;
+              if (dino.hp <= 0) {
+                dino.disabledTimer = 12;
+                dino.hp = dino.maxHp;
+              }
+              playDinoRoarSound();
+            }
+          }
+          for (let w = 0; w < tribeNpcs.length && !punched; w++) {
+            const npc = tribeNpcs[w];
+            if (npc.disabledTimer <= 0 && Math.hypot(px - npc.x, pz - npc.z) < 2.6) {
+              punched = true;
+              npc.hp -= 1;
+              if (npc.hp <= 0) {
+                npc.disabledTimer = 14;
+                npc.hp = 3;
+              }
+              playBumpSound(8);
+            }
           }
           return;
         }
@@ -6408,6 +7486,20 @@ export function initGame() {
         };
         for (let i = 0; i < trafficCars.length; i++) applyBlast(trafficCars[i]);
         for (let i = 0; i < policeCars.length; i++) applyBlast(policeCars[i]);
+        for (let i = 0; i < dinosaurs.length; i++) {
+          const dino = dinosaurs[i];
+          if (dino.disabledTimer <= 0 && Math.hypot(dino.x - ex, dino.z - ez) < 16 && ey < 12) {
+            dino.disabledTimer = 12.0;
+            dino.hp = dino.maxHp;
+          }
+        }
+        for (let i = 0; i < tribeNpcs.length; i++) {
+          const npc = tribeNpcs[i];
+          if (npc.disabledTimer <= 0 && Math.hypot(npc.x - ex, npc.z - ez) < 15 && ey < 12) {
+            npc.disabledTimer = 14.0;
+            npc.hp = 3;
+          }
+        }
       }
 
       const _camDesiredPos = new THREE.Vector3();
@@ -6522,10 +7614,11 @@ export function initGame() {
         v.vx = fx * v.airSpeed;
         v.vz = fz * v.airSpeed;
 
-        const maxCeiling = v.spec.isFighter ? 700 : 195;
+        const maxCeiling = v.spec.isFighter ? 900 : 540;
         if (!v.grounded) {
           const liftVy = v.airSpeed * Math.sin(v.pitch);
-          const stallSink = v.airSpeed < 16 ? (16 - v.airSpeed) * 0.65 : 0;
+          const inSpaceHoverAssist = v.type === 'fighter' && v.y > 410;
+          const stallSink = !inSpaceHoverAssist && v.airSpeed < 16 ? (16 - v.airSpeed) * 0.65 : 0;
           v.vy = THREE.MathUtils.damp(v.vy, liftVy - stallSink, 5.5, dt);
           v.y += v.vy * dt;
           if (v.y > maxCeiling) {
@@ -6535,8 +7628,8 @@ export function initGame() {
           }
         }
 
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -550, 550);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -550, 550);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -1560, 1560);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -1560, 1560);
         resolvePointCollisions(v, v.spec.radius);
 
         const currG = sampleGroundBridgeRamp(v.x, v.z, v.y);
@@ -6613,9 +7706,9 @@ export function initGame() {
           if (!v.grounded) v.vy -= 14 * dt;
         }
 
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -560, 560);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -560, 560);
-        v.y = Math.min(740, v.y + v.vy * dt);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -1560, 1560);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -1560, 1560);
+        v.y = Math.min(900, v.y + v.vy * dt);
 
         const currG = sampleGroundBridgeRamp(v.x, v.z, v.y);
         if (v.y <= currG.surfaceY) {
@@ -6775,9 +7868,9 @@ export function initGame() {
           if (!v.grounded) v.vy -= 14 * dt;
         }
 
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -540, 540);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -540, 540);
-        v.y = Math.min(260, v.y + v.vy * dt);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -1520, 1520);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -1520, 1520);
+        v.y = Math.min(540, v.y + v.vy * dt);
         resolvePointCollisions(v, v.spec.radius);
 
         const currG = sampleGroundBridgeRamp(v.x, v.z, v.y);
@@ -6866,8 +7959,8 @@ export function initGame() {
         v.vz = nfz * forwardVel + nrz * lateralVel;
 
         const prevGround = sampleGroundBridgeRamp(v.x, v.z, v.y);
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -505, 505);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -505, 505);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -1480, 1480);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -1480, 1480);
 
         if (prevGround.onBridge && Math.abs(v.z) > BRIDGE.halfW - 1.2) {
           v.z = Math.sign(v.z) * (BRIDGE.halfW - 1.2);
@@ -7179,8 +8272,8 @@ export function initGame() {
           aimReticle.visible = false;
         }
 
-        footState.x = THREE.MathUtils.clamp(footState.x, -505, 505);
-        footState.z = THREE.MathUtils.clamp(footState.z, -505, 505);
+        footState.x = THREE.MathUtils.clamp(footState.x, -1480, 1480);
+        footState.z = THREE.MathUtils.clamp(footState.z, -1480, 1480);
         resolvePointCollisions(footState, 0.55);
 
         let groundY = sampleGroundBridgeRamp(footState.x, footState.z, footState.y).surfaceY;
@@ -7438,8 +8531,8 @@ export function initGame() {
           const fx = -Math.sin(pc.heading);
           const fz = -Math.cos(pc.heading);
           const moveSpd = distToPlayer < 4.5 && !activeVehicle ? 0 : chaseSpeed;
-          pc.x = THREE.MathUtils.clamp(pc.x + fx * moveSpd * dt, -490, 490);
-          pc.z = THREE.MathUtils.clamp(pc.z + fz * moveSpd * dt, -490, 490);
+          pc.x = THREE.MathUtils.clamp(pc.x + fx * moveSpd * dt, -1460, 1460);
+          pc.z = THREE.MathUtils.clamp(pc.z + fz * moveSpd * dt, -1460, 1460);
           resolvePointCollisions(pc, 1.65);
 
           pc.wheelSpin -= (moveSpd * dt) / 0.34;
@@ -7500,6 +8593,253 @@ export function initGame() {
         }
       }
 
+      function updateJungleAndSpaceEntities(dt, elapsed) {
+        const playerPos = activeVehicle || footState;
+        const groundActive = playerPos.y < 210;
+        const activeRangeSq = graphicsQuality === 'low' ? 230 * 230 : 380 * 380;
+
+        // 1. Animate Jungle Campfires
+        for (let i = 0; i < campFires.length; i++) {
+          const cf = campFires[i];
+          const flick = 0.88 + 0.24 * Math.sin(elapsed * 13 + cf.phase);
+          cf.flameOuter.scale.set(1.0, flick, 1.0);
+          cf.flameInner.scale.set(1.0, 0.9 + 0.25 * Math.cos(elapsed * 17 + cf.phase), 1.0);
+          if (cf.fireLight) {
+            cf.fireLight.intensity = groundActive && playerPos.z > 300 ? 3.8 * flick : 0;
+          }
+        }
+
+        // 2. Roaming Animated 3D Dinosaurs (Patrol, Predator Roar & Chase, Vehicle/Player Collisions)
+        for (let i = 0; i < dinosaurs.length; i++) {
+          const dino = dinosaurs[i];
+          const dxP = playerPos.x - dino.x;
+          const dzP = playerPos.z - dino.z;
+          const distSqP = dxP * dxP + dzP * dzP;
+
+          if (!groundActive || distSqP > activeRangeSq) {
+            dino.root.visible = false;
+            continue;
+          }
+
+          if (dino.disabledTimer > 0) {
+            dino.disabledTimer -= dt;
+            dino.root.visible = true;
+            dino.root.rotation.z = Math.PI * 0.48;
+            continue;
+          }
+          dino.root.visible = true;
+          dino.root.rotation.z = 0;
+
+          dino.roarCooldown = Math.max(0, dino.roarCooldown - dt);
+          dino.attackCooldown = Math.max(0, dino.attackCooldown - dt);
+          dino.aggroTimer = Math.max(0, dino.aggroTimer - dt);
+
+          const distP = Math.sqrt(distSqP);
+          const chasing =
+            playerPos.y < 14 &&
+            ((dino.isPredator && distP < 72) || (dino.aggroTimer > 0 && distP < 90));
+
+          if (chasing && dino.roarCooldown <= 0) {
+            dino.roarCooldown = 5.5;
+            if (distP < 58) playDinoRoarSound();
+          }
+
+          let tx = dino.patrolTarget.x;
+          let tz = dino.patrolTarget.z;
+          if (chasing) {
+            tx = playerPos.x;
+            tz = playerPos.z;
+          } else if (Math.hypot(tx - dino.x, tz - dino.z) < 4) {
+            const ang = elapsed * 0.7 + i * 2.1;
+            dino.patrolTarget.x = THREE.MathUtils.clamp(dino.homeX + Math.cos(ang) * 44, -850, 850);
+            dino.patrolTarget.z = THREE.MathUtils.clamp(dino.homeZ + Math.sin(ang) * 38, 430, 1280);
+            tx = dino.patrolTarget.x;
+            tz = dino.patrolTarget.z;
+          }
+
+          const desiredH = Math.atan2(-(tx - dino.x), -(tz - dino.z));
+          let hDiff = desiredH - dino.heading;
+          while (hDiff > Math.PI) hDiff -= Math.PI * 2;
+          while (hDiff < -Math.PI) hDiff += Math.PI * 2;
+          dino.heading += THREE.MathUtils.clamp(hDiff * 3.4 * dt, -2.4 * dt, 2.4 * dt);
+
+          const moveSpd = chasing ? (dino.kind === 'raptor' ? 14.2 : 10.6) : 3.6;
+          if (!chasing || distP > (activeVehicle ? activeVehicle.spec.radius + 2.2 : 2.1)) {
+            dino.x += -Math.sin(dino.heading) * moveSpd * dt;
+            dino.z += -Math.cos(dino.heading) * moveSpd * dt;
+            // Keep outside river water channel unless chasing over bridge
+            if (Math.abs(dino.z - 835) < 20 && Math.abs(dino.x - 40) > 10) {
+              dino.z = dino.z < 835 ? 814 : 856;
+            }
+          }
+
+          dino.stride += moveSpd * dt * 0.9;
+          const sw = Math.sin(dino.stride) * 0.58;
+          dino.legBL.rotation.x = sw;
+          dino.legBR.rotation.x = -sw;
+          if (dino.legFL) dino.legFL.rotation.x = -sw;
+          if (dino.legFR) dino.legFR.rotation.x = sw;
+          dino.tailGroup.rotation.y = Math.sin(dino.stride * 0.6) * 0.25;
+          dino.jawGroup.rotation.x = chasing ? 0.16 + Math.abs(Math.sin(elapsed * 8)) * 0.28 : 0.04;
+
+          // Contact knockback / heavy-vehicle ramming
+          if (playerPos.y < 8 && distP < (activeVehicle ? activeVehicle.spec.radius + 2.4 : 2.5)) {
+            if (
+              activeVehicle &&
+              (activeVehicle.type === 'tank' || activeVehicle.type === 'bus' || activeVehicle.type === 'armytruck') &&
+              Math.hypot(activeVehicle.vx, activeVehicle.vz) > 8
+            ) {
+              dino.disabledTimer = 12;
+              dino.hp = dino.maxHp;
+              playDinoRoarSound();
+            } else if (dino.attackCooldown <= 0) {
+              dino.attackCooldown = 1.25;
+              const nx = dxP / (distP || 1);
+              const nz = dzP / (distP || 1);
+              if (activeVehicle) {
+                activeVehicle.vx += nx * 10;
+                activeVehicle.vz += nz * 10;
+              } else {
+                footState.x += nx * 2.2;
+                footState.z += nz * 2.2;
+              }
+              playDinoRoarSound();
+              spawnParticle(playerPos.x, playerPos.y + 1.2, playerPos.z, 0, 3, 0, 0xf97316, 0.35, 0.4, 1.1);
+            }
+          }
+
+          dino.root.position.set(dino.x, 0.04, dino.z);
+          dino.root.rotation.y = dino.heading;
+        }
+
+        // 3. Hostile Jungle Tribe Warriors around Campfires (Patrol + Flaming Spear Throw)
+        for (let i = 0; i < tribeNpcs.length; i++) {
+          const npc = tribeNpcs[i];
+          const dx = playerPos.x - npc.x;
+          const dz = playerPos.z - npc.z;
+          const distSq = dx * dx + dz * dz;
+          if (!groundActive || distSq > activeRangeSq) {
+            npc.root.visible = false;
+            continue;
+          }
+          if (npc.disabledTimer > 0) {
+            npc.disabledTimer -= dt;
+            npc.root.visible = false;
+            continue;
+          }
+          npc.root.visible = true;
+          npc.throwCooldown = Math.max(0, npc.throwCooldown - dt);
+          const dist = Math.sqrt(distSq);
+
+          if (dist < 46 && playerPos.y < 14) {
+            npc.heading = Math.atan2(-dx, -dz);
+            if (dist > 14) {
+              npc.x += (-Math.sin(npc.heading)) * 5.2 * dt;
+              npc.z += (-Math.cos(npc.heading)) * 5.2 * dt;
+              npc.stride += 9 * dt;
+            }
+            if (npc.throwCooldown <= 0 && dist > 6) {
+              npc.throwCooldown = 2.4 + (i % 3) * 0.4;
+              const b = bullets[bulletCursor];
+              bulletCursor = (bulletCursor + 1) % BULLET_COUNT;
+              b.isShell = false;
+              b.isRocket = false;
+              b.isHoming = false;
+              b.isSniper = false;
+              b.isEnemySpear = true;
+              b.targetRef = null;
+              b.mesh.material = shellMat;
+              b.mesh.scale.setScalar(1.35);
+              b.mesh.position.set(npc.x, 1.45, npc.z);
+              const invD = 1 / (dist || 1);
+              b.vx = dx * invD * 28;
+              b.vy = 2.8;
+              b.vz = dz * invD * 28;
+              b.life = 1.9;
+              b.mesh.visible = true;
+            }
+          } else {
+            npc.orbitAng += 0.55 * dt;
+            const gx = npc.campX + Math.cos(npc.orbitAng) * 4.8;
+            const gz = npc.campZ + Math.sin(npc.orbitAng) * 4.8;
+            npc.heading = Math.atan2(-(gx - npc.x), -(gz - npc.z));
+            npc.x = THREE.MathUtils.damp(npc.x, gx, 4, dt);
+            npc.z = THREE.MathUtils.damp(npc.z, gz, 4, dt);
+            npc.stride += 5.5 * dt;
+          }
+
+          const legSwing = Math.sin(npc.stride) * 0.55;
+          npc.leftLeg.rotation.x = legSwing;
+          npc.rightLeg.rotation.x = -legSwing;
+          npc.rightArm.rotation.x = dist < 46 ? Math.PI * 0.45 + Math.sin(elapsed * 8) * 0.3 : legSwing * 0.4;
+          npc.root.position.set(npc.x, 0.04, npc.z);
+          npc.root.rotation.y = npc.heading;
+        }
+
+        // 4. Upper Space Zone Astronaut NPCs & Futuristic AI Space Cars (Culled while on Ground!)
+        const inUpperSpace = playerPos.y > 220;
+        upperSpaceLiveGroup.visible = inUpperSpace;
+        if (inUpperSpace) {
+          for (let i = 0; i < spaceNpcs.length; i++) {
+            const sn = spaceNpcs[i];
+            const dx = sn.targetX - sn.x;
+            const dz = sn.targetZ - sn.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 2.2) {
+              const ang = elapsed * 0.8 + i * 1.7;
+              sn.targetX = sn.pf.x + Math.cos(ang) * (sn.pf.w * 0.36);
+              sn.targetZ = sn.pf.z + Math.sin(ang) * (sn.pf.d * 0.36);
+            } else {
+              sn.heading = Math.atan2(-dx, -dz);
+              sn.x += (-Math.sin(sn.heading)) * 3.1 * dt;
+              sn.z += (-Math.cos(sn.heading)) * 3.1 * dt;
+              sn.stride += 5.2 * dt;
+            }
+            const sw = Math.sin(sn.stride) * 0.48;
+            sn.leftLeg.rotation.x = sw;
+            sn.rightLeg.rotation.x = -sw;
+            sn.leftArm.rotation.x = -sw * 0.6;
+            sn.rightArm.rotation.x = sw * 0.6;
+            sn.root.position.set(sn.x, SPACE_ZONE_Y + 0.04, sn.z);
+            sn.root.rotation.y = sn.heading;
+          }
+
+          for (let i = 0; i < spaceTrafficCars.length; i++) {
+            const sc = spaceTrafficCars[i];
+            const wp = sc.loop[sc.targetWp];
+            const dx = wp.x - sc.x;
+            const dz = wp.z - sc.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 4.5) {
+              sc.targetWp = (sc.targetWp + 1) % sc.loop.length;
+            } else {
+              const desiredH = Math.atan2(-dx, -dz);
+              let diff = desiredH - sc.heading;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              sc.heading += THREE.MathUtils.clamp(diff * 4.5 * dt, -2.5 * dt, 2.5 * dt);
+              sc.x += -Math.sin(sc.heading) * sc.speed * dt;
+              sc.z += -Math.cos(sc.heading) * sc.speed * dt;
+            }
+            if (activeVehicle && Math.abs(activeVehicle.y - SPACE_ZONE_Y) < 4) {
+              const cdx = activeVehicle.x - sc.x;
+              const cdz = activeVehicle.z - sc.z;
+              const cd = Math.hypot(cdx, cdz);
+              const hitR = activeVehicle.spec.radius + 1.5;
+              if (cd < hitR) {
+                const nx = cdx / (cd || 1);
+                const nz = cdz / (cd || 1);
+                activeVehicle.vx += nx * 9;
+                activeVehicle.vz += nz * 9;
+                playBumpSound(9);
+              }
+            }
+            sc.root.position.set(sc.x, SPACE_ZONE_Y + 0.08, sc.z);
+            sc.root.rotation.y = sc.heading;
+          }
+        }
+      }
+
       function updateBullets(dt) {
         for (let i = 0; i < bullets.length; i++) {
           const b = bullets[i];
@@ -7515,8 +8855,8 @@ export function initGame() {
             b.vx = THREE.MathUtils.damp(b.vx, (tx / dist) * spd, 8.0, dt);
             b.vy = THREE.MathUtils.damp(b.vy, (ty / dist) * spd, 8.0, dt);
             b.vz = THREE.MathUtils.damp(b.vz, (tz / dist) * spd, 8.0, dt);
-          } else if (b.isShell) {
-            b.vy -= 5.2 * dt;
+          } else if (b.isShell || b.isEnemySpear) {
+            b.vy -= (b.isEnemySpear ? 4.4 : 5.2) * dt;
           } else if (b.isRocket && !b.isHoming) {
             b.vy -= 0.7 * dt;
           }
@@ -7560,7 +8900,21 @@ export function initGame() {
           }
 
           const isExplosive = b.isShell || b.isRocket || b.isHoming;
-          if (!hit && by < 10) {
+          if (b.isEnemySpear && !hit) {
+            const pActor = activeVehicle || footState;
+            const pRad = activeVehicle ? activeVehicle.spec.radius + 0.5 : 0.9;
+            if (Math.hypot(bx - pActor.x, bz - pActor.z) < pRad && Math.abs(by - (pActor.y + 1.0)) < 1.8) {
+              hit = true;
+              playBumpSound(7);
+              if (activeVehicle) {
+                activeVehicle.vx += b.vx * 0.12;
+                activeVehicle.vz += b.vz * 0.12;
+              } else {
+                footState.x += b.vx * 0.05;
+                footState.z += b.vz * 0.05;
+              }
+            }
+          } else if (!hit && by < 12) {
             const hitRadius = isExplosive ? 3.2 : b.isSniper ? 2.5 : 2.1;
             const checkVehHit = (veh) => {
               if (Math.hypot(bx - veh.x, bz - veh.z) < hitRadius) {
@@ -7583,6 +8937,36 @@ export function initGame() {
                 if (checkVehHit(policeCars[t])) break;
               }
             }
+            if (!hit && bz > 350) {
+              for (let d = 0; d < dinosaurs.length; d++) {
+                const dino = dinosaurs[d];
+                if (dino.disabledTimer <= 0 && Math.hypot(bx - dino.x, bz - dino.z) < hitRadius + 1.2) {
+                  hit = true;
+                  dino.hp -= isExplosive || b.isSniper ? 5 : 1;
+                  dino.aggroTimer = 14;
+                  if (dino.hp <= 0) {
+                    dino.disabledTimer = 12;
+                    dino.hp = dino.maxHp;
+                  }
+                  playDinoRoarSound();
+                  break;
+                }
+              }
+              if (!hit) {
+                for (let w = 0; w < tribeNpcs.length; w++) {
+                  const npc = tribeNpcs[w];
+                  if (npc.disabledTimer <= 0 && Math.hypot(bx - npc.x, bz - npc.z) < hitRadius) {
+                    hit = true;
+                    npc.hp -= isExplosive || b.isSniper ? 3 : 1;
+                    if (npc.hp <= 0) {
+                      npc.disabledTimer = 14;
+                      npc.hp = 3;
+                    }
+                    break;
+                  }
+                }
+              }
+            }
           }
 
           if (hit || b.life <= 0) {
@@ -7597,7 +8981,7 @@ export function initGame() {
                   (Math.random() - 0.5) * 6,
                   1.5 + Math.random() * 3,
                   (Math.random() - 0.5) * 6,
-                  b.isSniper ? 0x38bdf8 : 0xfde047,
+                  b.isSniper ? 0x38bdf8 : b.isEnemySpear ? 0xf97316 : 0xfde047,
                   0.28,
                   0.3,
                   0.08
@@ -7608,6 +8992,7 @@ export function initGame() {
             b.isRocket = false;
             b.isHoming = false;
             b.isSniper = false;
+            b.isEnemySpear = false;
             b.targetRef = null;
             b.mesh.visible = false;
           }
@@ -7663,6 +9048,7 @@ export function initGame() {
             }
             if (collectedCount === coins.length) {
               const secs = ((performance.now() - runStartTime) / 1000).toFixed(1);
+              if (victoryTitleEl) victoryTitleEl.textContent = `All ${coins.length} Coins Collected!`;
               victoryTimeEl.textContent = `Completed in ${secs}s`;
               victoryBannerEl.classList.add('show');
             }
@@ -7893,6 +9279,17 @@ export function initGame() {
         } else if (type === 'bus') {
           ctx.fillStyle = '#0ea5e9';
           ctx.fillRect(-2.8, -5, 5.6, 10);
+        } else if (type === 'spacecar') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, -5);
+          ctx.lineTo(3.5, 4);
+          ctx.lineTo(-3.5, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
         } else {
           ctx.fillStyle = '#f87171';
           ctx.beginPath();
@@ -7924,6 +9321,19 @@ export function initGame() {
         const toMapY = (wz) => r + (wz - actor.z) * scale;
 
         if (!inSpace) {
+          // Dense Jungle Biome floor & Jungle River
+          ctx.fillStyle = '#12381c';
+          ctx.fillRect(
+            toMapX(JUNGLE_BOUNDS.minX),
+            toMapY(JUNGLE_BOUNDS.minZ),
+            (JUNGLE_BOUNDS.maxX - JUNGLE_BOUNDS.minX) * scale,
+            (JUNGLE_BOUNDS.maxZ - JUNGLE_BOUNDS.minZ) * scale
+          );
+          ctx.fillStyle = '#0e7490';
+          ctx.fillRect(toMapX(-710), toMapY(817), 1420 * scale, 36 * scale);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(toMapX(-159), toMapY(676), 28 * scale, 28 * scale);
+
           // Building blocks
           ctx.fillStyle = '#2b3445';
           for (let i = 0; i < colliders.length; i++) {
@@ -7937,18 +9347,19 @@ export function initGame() {
             }
           }
 
-          // 6x6 Downtown Avenue Grid + District Connectors
+          // 6x6 Downtown Avenue Grid + District Connectors + South Jungle Highway
           ctx.fillStyle = '#475569';
           const roadPx = roadWidth * scale;
           roadCenters.forEach((rc) => {
             ctx.fillRect(toMapX(rc) - roadPx * 0.5, toMapY(-207), roadPx, 414 * scale);
             ctx.fillRect(toMapX(-207), toMapY(rc) - roadPx * 0.5, 414 * scale, roadPx);
           });
-          // Airport, Space Center, Helipad & Military Connectors
+          // Airport, Space Center, Helipad, Military & Jungle Connectors
           ctx.fillRect(toMapX(207), toMapY(80) - roadPx * 0.5, 108 * scale, roadPx);
           ctx.fillRect(toMapX(200) - roadPx * 0.5, toMapY(-305), roadPx, 98 * scale);
           ctx.fillRect(toMapX(40) - roadPx * 0.5, toMapY(-296), roadPx, 89 * scale);
           ctx.fillRect(toMapX(-301), toMapY(-40) - roadPx * 0.5, 94 * scale, roadPx);
+          ctx.fillRect(toMapX(40) - roadPx * 0.5, toMapY(207), roadPx, 333 * scale);
 
           // 2km Railway Track Loop
           const rx0 = toMapX(-RAIL_HALF);
@@ -8021,6 +9432,47 @@ export function initGame() {
             (BRIDGE.rampEndX - BRIDGE.rampStartX) * scale,
             BRIDGE.halfW * 2 * scale
           );
+
+          // Tribe Campfire Blips & Active Dinosaurs
+          ctx.fillStyle = '#f97316';
+          for (let i = 0; i < JUNGLE_CAMPS.length; i++) {
+            ctx.beginPath();
+            ctx.arc(toMapX(JUNGLE_CAMPS[i].x), toMapY(JUNGLE_CAMPS[i].z), 3.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          for (let i = 0; i < dinosaurs.length; i++) {
+            const dn = dinosaurs[i];
+            if (dn.disabledTimer > 0) continue;
+            ctx.fillStyle = dn.isPredator ? '#ef4444' : '#84cc16';
+            ctx.beginPath();
+            ctx.arc(toMapX(dn.x), toMapY(dn.z), 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Upper Space Zone Floating Platforms & Futuristic Space Roads
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.2;
+          for (let i = 0; i < UPPER_SPACE_PLATFORMS.length; i++) {
+            const pf = UPPER_SPACE_PLATFORMS[i];
+            const px = toMapX(pf.x - pf.w * 0.5);
+            const py = toMapY(pf.z - pf.d * 0.5);
+            ctx.fillRect(px, py, pf.w * scale, pf.d * scale);
+            ctx.strokeRect(px, py, pf.w * scale, pf.d * scale);
+          }
+          ctx.fillStyle = '#0284c7';
+          for (let i = 0; i < UPPER_SPACE_ROADS.length; i++) {
+            const sr = UPPER_SPACE_ROADS[i];
+            ctx.fillRect(toMapX(sr.x - sr.w * 0.5), toMapY(sr.z - sr.d * 0.5), sr.w * scale, sr.d * scale);
+          }
+          ctx.fillStyle = '#e2e8f0';
+          for (let i = 0; i < spaceNpcs.length; i++) {
+            ctx.fillRect(toMapX(spaceNpcs[i].x) - 1.2, toMapY(spaceNpcs[i].z) - 1.2, 2.4, 2.4);
+          }
+          ctx.fillStyle = '#38bdf8';
+          for (let i = 0; i < spaceTrafficCars.length; i++) {
+            ctx.fillRect(toMapX(spaceTrafficCars[i].x) - 1.8, toMapY(spaceTrafficCars[i].z) - 1.8, 3.6, 3.6);
+          }
         }
 
         // Outer Space Landmarks (Moon Base & Orbital Station) when ascending / in orbit
@@ -8199,6 +9651,7 @@ export function initGame() {
         updateAllVehicles(dt);
         updateFootPhysics(dt);
         updateTrafficAndPolice(dt, elapsed);
+        updateJungleAndSpaceEntities(dt, elapsed);
         updateBullets(dt);
         updateCoins(elapsed);
         updateParticles(dt);
@@ -8207,7 +9660,7 @@ export function initGame() {
         // Smooth Atmospheric-to-Outer-Space Sky, Fog & Dynamic Render Distance
         const altY = Math.max((activeVehicle || footState).y, camera.position.y);
         const spaceMix = THREE.MathUtils.smoothstep(altY, 95, 310);
-        const targetFar = THREE.MathUtils.lerp(qualityConfig.camFarGround, 2200, spaceMix);
+        const targetFar = THREE.MathUtils.lerp(qualityConfig.camFarGround, 2600, spaceMix);
         if (Math.abs(camera.far - targetFar) > 6) {
           camera.far = targetFar;
           camera.updateProjectionMatrix();
@@ -8221,7 +9674,7 @@ export function initGame() {
         scene.background.copy(DAY_BG).lerp(SPACE_BG, spaceMix);
         scene.fog.color.copy(DAY_FOG).lerp(SPACE_BG, spaceMix);
         scene.fog.density = THREE.MathUtils.lerp(qualityConfig.fogDensityGround, 0.00004, spaceMix);
-        hemiLight.intensity = THREE.MathUtils.lerp(qualityConfig.hemiGround, 0.42, spaceMix);
+        hemiLight.intensity = THREE.MathUtils.lerp(qualityConfig.hemiGround, 0.58, spaceMix);
         starMat.opacity = spaceMix;
         cloudInst.visible = spaceMix < 0.98;
         cloudMat.opacity = 0.92 * (1 - spaceMix);
