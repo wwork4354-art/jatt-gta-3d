@@ -3034,6 +3034,11 @@ export function initGame() {
       worldGroup.add(seaBridgeAsphalt);
 
       // Suspension Towers along Sea Bridge
+      const bridgeArchMat = new THREE.MeshStandardMaterial({
+        color: 0xe11d48,
+        metalness: 0.6,
+        roughness: 0.3,
+      });
       [760, 1060, 1360].forEach((bx) => {
         const pylonL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 26, 2.2), bridgeArchMat);
         pylonL.position.set(bx, 13, SEA_BRIDGE.z - SEA_BRIDGE.halfW);
