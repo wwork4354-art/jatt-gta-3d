@@ -55,6 +55,7 @@ export function initGame() {
       const DAY_BG = new THREE.Color(0x6db5e8);
       const SPACE_BG = new THREE.Color(0x02040a);
       const DAY_FOG = new THREE.Color(0xbfdcf0);
+      const JUNGLE_FOG = new THREE.Color(0x0d2618);
       const DAY_TOP = new THREE.Color(0x1659b5);
       const DAY_MID = new THREE.Color(0x5faee8);
       const DAY_HORIZ = new THREE.Color(0xeed7be);
@@ -307,17 +308,38 @@ export function initGame() {
       const spaceGroup = new THREE.Group();
       scene.add(spaceGroup);
 
-      // Ringed Gas Giant in upper Northwest sky
-      const gasPlanet = new THREE.Mesh(
-        new THREE.SphereGeometry(78, 24, 18),
-        new THREE.MeshStandardMaterial({
-          color: 0xe0a96d,
-          roughness: 0.72,
-          metalness: 0.1,
-          fog: false,
-        })
+      // Landable RINGED TITAN STARPORT in upper Northwest sky (y = 560.2 plateau)
+      const TITAN_BASE = {
+        id: 'titan',
+        name: 'Titan Starport',
+        x: -620,
+        y: 504,
+        z: -260,
+        radius: 56,
+        landRadius: 120,
+        surfaceY: 560.2,
+      };
+      const titanGroup = new THREE.Group();
+      titanGroup.position.set(TITAN_BASE.x, TITAN_BASE.y, TITAN_BASE.z);
+      const titanMat = new THREE.MeshStandardMaterial({
+        color: 0xe0a96d,
+        roughness: 0.72,
+        metalness: 0.1,
+        fog: false,
+      });
+      const titanDeckMat = new THREE.MeshStandardMaterial({
+        color: 0xc2854c,
+        roughness: 0.84,
+        fog: false,
+      });
+      const titanSphere = new THREE.Mesh(new THREE.SphereGeometry(TITAN_BASE.radius, 28, 22), titanMat);
+      titanGroup.add(titanSphere);
+      const titanDeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(TITAN_BASE.landRadius, TITAN_BASE.radius, 14, 28),
+        titanDeckMat
       );
-      gasPlanet.position.set(-460, 740, -680);
+      titanDeck.position.y = TITAN_BASE.radius - 6.8;
+      titanGroup.add(titanDeck);
       const planetRing = new THREE.Mesh(
         new THREE.RingGeometry(102, 152, 42),
         new THREE.MeshBasicMaterial({
@@ -328,24 +350,55 @@ export function initGame() {
           fog: false,
         })
       );
-      planetRing.rotation.set(1.18, 0.35, 0.2);
-      gasPlanet.add(planetRing);
-      spaceGroup.add(gasPlanet);
+      planetRing.position.set(0, -18, 0);
+      planetRing.rotation.set(1.38, 0.22, 0.14);
+      titanGroup.add(planetRing);
+      spaceGroup.add(titanGroup);
 
-      // Red Mars-like Planet in East-South sky
-      const marsPlanet = new THREE.Mesh(
-        new THREE.SphereGeometry(54, 20, 16),
-        new THREE.MeshStandardMaterial({
-          color: 0xd95338,
-          roughness: 0.86,
-          fog: false,
-        })
+      // Landable RED MARS OUTPOST in upper Southeast sky (y = 540.2 plateau)
+      const MARS_BASE = {
+        id: 'mars',
+        name: 'Mars Outpost',
+        x: 640,
+        y: 484,
+        z: 160,
+        radius: 56,
+        landRadius: 120,
+        surfaceY: 540.2,
+      };
+      const marsGroup = new THREE.Group();
+      marsGroup.position.set(MARS_BASE.x, MARS_BASE.y, MARS_BASE.z);
+      const marsMat = new THREE.MeshStandardMaterial({
+        color: 0xd95338,
+        roughness: 0.86,
+        fog: false,
+      });
+      const marsDeckMat = new THREE.MeshStandardMaterial({
+        color: 0x9a3412,
+        roughness: 0.88,
+        fog: false,
+      });
+      const marsSphere = new THREE.Mesh(new THREE.SphereGeometry(MARS_BASE.radius, 24, 18), marsMat);
+      marsGroup.add(marsSphere);
+      const marsDeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(MARS_BASE.landRadius, MARS_BASE.radius, 14, 28),
+        marsDeckMat
       );
-      marsPlanet.position.set(580, 790, 440);
-      spaceGroup.add(marsPlanet);
+      marsDeck.position.y = MARS_BASE.radius - 6.8;
+      marsGroup.add(marsDeck);
+      spaceGroup.add(marsGroup);
 
-      // Landable MOON with flat top landing plateau & Lunar Base Flag!
-      const MOON_BASE = { x: 250, y: 470, z: -310, radius: 56, landRadius: 26, surfaceY: 526.2 };
+      // Landable MOON COLONY with expanded plateau, airport, helipad & railway! (y = 526.2 plateau)
+      const MOON_BASE = {
+        id: 'moon',
+        name: 'Lunar Colony',
+        x: 250,
+        y: 470,
+        z: -310,
+        radius: 56,
+        landRadius: 120,
+        surfaceY: 526.2,
+      };
       const moonGroup = new THREE.Group();
       moonGroup.position.set(MOON_BASE.x, MOON_BASE.y, MOON_BASE.z);
       const moonMat = new THREE.MeshStandardMaterial({
@@ -365,29 +418,21 @@ export function initGame() {
         fog: false,
       });
       const moonDeck = new THREE.Mesh(
-        new THREE.CylinderGeometry(MOON_BASE.landRadius, MOON_BASE.landRadius + 4, 5.2, 24),
+        new THREE.CylinderGeometry(MOON_BASE.landRadius, MOON_BASE.radius, 14, 28),
         moonDeckMat
       );
-      moonDeck.position.y = MOON_BASE.radius - 2.4;
+      moonDeck.position.y = MOON_BASE.radius - 6.8;
       moonDeck.receiveShadow = true;
       moonGroup.add(moonDeck);
 
-      const lunarPadRing = new THREE.Mesh(
-        new THREE.RingGeometry(11, 13, 24),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, fog: false })
-      );
-      lunarPadRing.rotation.x = -Math.PI / 2;
-      lunarPadRing.position.y = MOON_BASE.radius + 0.28;
-      moonGroup.add(lunarPadRing);
-
-      // Lunar Crater Rims & Explorer Flag
+      // Lunar Rim Craters & Explorer Flag placed cleanly outside runway/helipad apron
       [
-        [16, 48, 12, 6],
-        [-22, 46, -10, 8],
-        [10, 44, -24, 5],
+        [96, MOON_BASE.radius + 0.12, 54, 7],
+        [-94, MOON_BASE.radius + 0.12, -52, 8],
+        [40, MOON_BASE.radius + 0.12, -92, 6],
       ].forEach(([cx, cy, cz, cr]) => {
         const rim = new THREE.Mesh(
-          new THREE.TorusGeometry(cr, 1.3, 8, 16),
+          new THREE.TorusGeometry(cr, 1.1, 8, 16),
           moonDeckMat
         );
         rim.rotation.x = Math.PI / 2;
@@ -398,14 +443,16 @@ export function initGame() {
         new THREE.CylinderGeometry(0.14, 0.14, 7.5, 8),
         new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, fog: false })
       );
-      flagPole.position.set(-14, MOON_BASE.radius + 3.8, -12);
+      flagPole.position.set(-66, MOON_BASE.radius + 3.8, 36);
       const flagCloth = new THREE.Mesh(
         new THREE.BoxGeometry(4.2, 2.2, 0.14),
         new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, fog: false })
       );
-      flagCloth.position.set(-11.8, MOON_BASE.radius + 6.4, -12);
+      flagCloth.position.set(-63.8, MOON_BASE.radius + 6.4, 36);
       moonGroup.add(flagPole, flagCloth);
       spaceGroup.add(moonGroup);
+
+      const SPACE_PLANET_BASES = [MOON_BASE, MARS_BASE, TITAN_BASE];
 
       // Landable ORBITAL SPACE STATION (Docking Deck + Rotating Centrifuge Ring + Solar Wings)
       const SPACE_STATION = { x: -110, y: 420, z: -260, landRadius: 24, surfaceY: 424.2 };
@@ -1301,9 +1348,9 @@ export function initGame() {
       scene.add(worldGroup);
 
       const grassTex = makeGrassTexture();
-      grassTex.repeat.set(760, 760);
+      grassTex.repeat.set(1100, 1100);
       const terrain = new THREE.Mesh(
-        new THREE.PlaneGeometry(9600, 9600),
+        new THREE.PlaneGeometry(14000, 14000),
         new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92 })
       );
       terrain.rotation.x = -Math.PI / 2;
@@ -2716,148 +2763,190 @@ export function initGame() {
       });
 
       // -----------------------------------------------------------------------
-      // 4F. Closed 2km Railway Track Loop (Instanced Ties + Twin Steel Rails)
+      // 4F. Closed Railway Track Loop Builder (Earth 2km Loop + Space Planets)
       // -----------------------------------------------------------------------
       const RAIL_HALF = 256;
       const RAIL_CORNER = 38;
-      const RAIL_STRAIGHT = (RAIL_HALF - RAIL_CORNER) * 2; // 436m
-      const RAIL_ARC = (Math.PI * 0.5) * RAIL_CORNER;       // ~59.69m
-      const TRACK_PERIMETER = 4 * RAIL_STRAIGHT + 4 * RAIL_ARC;
+      function makeTrackSpec(centerX, centerZ, y, halfX, halfZ, corner, tieCount = 320) {
+        const R = Math.min(corner, halfX - 4, halfZ - 4);
+        const innerX = halfX - R;
+        const innerZ = halfZ - R;
+        const straightX = innerX * 2;
+        const straightZ = innerZ * 2;
+        const arc = (Math.PI * 0.5) * R;
+        const perimeter = 2 * straightX + 2 * straightZ + 4 * arc;
+        return {
+          centerX,
+          centerZ,
+          y,
+          halfX,
+          halfZ,
+          corner: R,
+          innerX,
+          innerZ,
+          straightX,
+          straightZ,
+          arc,
+          perimeter,
+          tieCount,
+        };
+      }
+      const EARTH_TRACK_SPEC = makeTrackSpec(0, 0, 0.16, RAIL_HALF, RAIL_HALF, RAIL_CORNER, 780);
+      const TRACK_PERIMETER = EARTH_TRACK_SPEC.perimeter;
+      const allTrackSpecs = [EARTH_TRACK_SPEC];
+      const trainsList = [];
 
-      function sampleTrackAt(rawS) {
-        let s = ((rawS % TRACK_PERIMETER) + TRACK_PERIMETER) % TRACK_PERIMETER;
-        const S = RAIL_STRAIGHT;
-        const A = RAIL_ARC;
-        const R = RAIL_CORNER;
-        const inner = RAIL_HALF - R; // 218
+      function sampleTrackSpecAt(spec, rawS) {
+        const P = spec.perimeter;
+        let s = ((rawS % P) + P) % P;
+        const SX = spec.straightX;
+        const SZ = spec.straightZ;
+        const A = spec.arc;
+        const R = spec.corner;
+        const ix = spec.innerX;
+        const iz = spec.innerZ;
+        const cx = spec.centerX;
+        const cz = spec.centerZ;
 
-        // Segment 0: South straight (going East: x from -inner to +inner, z = +RAIL_HALF)
-        if (s < S) {
-          return { x: -inner + s, z: RAIL_HALF, heading: -Math.PI / 2, fx: 1, fz: 0 };
+        // Segment 0: South straight (going East)
+        if (s < SX) {
+          return { x: cx - ix + s, z: cz + spec.halfZ, heading: -Math.PI / 2, fx: 1, fz: 0 };
         }
-        s -= S;
-        // Corner 0: SE arc (center +inner, +inner; angle PI/2 -> 0)
+        s -= SX;
+        // Corner 0: SE arc
         if (s < A) {
           const ang = Math.PI * 0.5 - s / R;
           const fx = Math.sin(ang);
           const fz = -Math.cos(ang);
           return {
-            x: inner + Math.cos(ang) * R,
-            z: inner + Math.sin(ang) * R,
+            x: cx + ix + Math.cos(ang) * R,
+            z: cz + iz + Math.sin(ang) * R,
             heading: Math.atan2(-fx, -fz),
             fx,
             fz,
           };
         }
         s -= A;
-        // Segment 1: East straight (going North: x = +RAIL_HALF, z from +inner to -inner)
-        if (s < S) {
-          return { x: RAIL_HALF, z: inner - s, heading: 0, fx: 0, fz: -1 };
+        // Segment 1: East straight (going North)
+        if (s < SZ) {
+          return { x: cx + spec.halfX, z: cz + iz - s, heading: 0, fx: 0, fz: -1 };
         }
-        s -= S;
-        // Corner 1: NE arc (center +inner, -inner; angle 0 -> -PI/2)
+        s -= SZ;
+        // Corner 1: NE arc
         if (s < A) {
           const ang = -s / R;
           const fx = Math.sin(ang);
           const fz = -Math.cos(ang);
           return {
-            x: inner + Math.cos(ang) * R,
-            z: -inner + Math.sin(ang) * R,
+            x: cx + ix + Math.cos(ang) * R,
+            z: cz - iz + Math.sin(ang) * R,
             heading: Math.atan2(-fx, -fz),
             fx,
             fz,
           };
         }
         s -= A;
-        // Segment 2: North straight (going West: x from +inner to -inner, z = -RAIL_HALF)
-        if (s < S) {
-          return { x: inner - s, z: -RAIL_HALF, heading: Math.PI / 2, fx: -1, fz: 0 };
+        // Segment 2: North straight (going West)
+        if (s < SX) {
+          return { x: cx + ix - s, z: cz - spec.halfZ, heading: Math.PI / 2, fx: -1, fz: 0 };
         }
-        s -= S;
-        // Corner 2: NW arc (center -inner, -inner; angle -PI/2 -> -PI)
+        s -= SX;
+        // Corner 2: NW arc
         if (s < A) {
           const ang = -Math.PI * 0.5 - s / R;
           const fx = Math.sin(ang);
           const fz = -Math.cos(ang);
           return {
-            x: -inner + Math.cos(ang) * R,
-            z: -inner + Math.sin(ang) * R,
+            x: cx - ix + Math.cos(ang) * R,
+            z: cz - iz + Math.sin(ang) * R,
             heading: Math.atan2(-fx, -fz),
             fx,
             fz,
           };
         }
         s -= A;
-        // Segment 3: West straight (going South: x = -RAIL_HALF, z from -inner to +inner)
-        if (s < S) {
-          return { x: -RAIL_HALF, z: -inner + s, heading: Math.PI, fx: 0, fz: 1 };
+        // Segment 3: West straight (going South)
+        if (s < SZ) {
+          return { x: cx - spec.halfX, z: cz - iz + s, heading: Math.PI, fx: 0, fz: 1 };
         }
-        s -= S;
-        // Corner 3: SW arc (center -inner, +inner; angle PI -> PI/2)
+        s -= SZ;
+        // Corner 3: SW arc
         const ang = Math.PI - s / R;
         const fx = Math.sin(ang);
         const fz = -Math.cos(ang);
         return {
-          x: -inner + Math.cos(ang) * R,
-          z: inner + Math.sin(ang) * R,
+          x: cx - ix + Math.cos(ang) * R,
+          z: cz + iz + Math.sin(ang) * R,
           heading: Math.atan2(-fx, -fz),
           fx,
           fz,
         };
       }
 
-      // Instanced Track Ballast, Wooden Sleepers & Twin Steel Rails (4 draw calls total!)
-      const TIE_COUNT = 780;
-      const TIE_STEP = TRACK_PERIMETER / TIE_COUNT;
-      const tieGeo = new THREE.BoxGeometry(3.6, 0.14, 0.42);
-      const railGeo = new THREE.BoxGeometry(0.16, 0.18, TIE_STEP + 0.12);
-      const ballastGeo = new THREE.BoxGeometry(4.8, 0.06, TIE_STEP + 0.18);
-
-      const tieInst = new THREE.InstancedMesh(
-        tieGeo,
-        new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92 }),
-        TIE_COUNT
-      );
-      const railInst = new THREE.InstancedMesh(
-        railGeo,
-        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.24 }),
-        TIE_COUNT * 2
-      );
-      const ballastInst = new THREE.InstancedMesh(
-        ballastGeo,
-        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.95 }),
-        TIE_COUNT
-      );
-      tieInst.receiveShadow = true;
-      ballastInst.receiveShadow = true;
-
-      for (let i = 0; i < TIE_COUNT; i++) {
-        const tp = sampleTrackAt(i * TIE_STEP);
-        _dummy.position.set(tp.x, 0.03, tp.z);
-        _dummy.rotation.set(0, tp.heading, 0);
-        _dummy.scale.set(1, 1, 1);
-        _dummy.updateMatrix();
-        ballastInst.setMatrixAt(i, _dummy.matrix);
-
-        _dummy.position.set(tp.x, 0.09, tp.z);
-        _dummy.updateMatrix();
-        tieInst.setMatrixAt(i, _dummy.matrix);
-
-        const rx = -tp.fz;
-        const rz = tp.fx;
-        [-1.08, 1.08].forEach((offset, railSide) => {
-          _dummy.position.set(tp.x + rx * offset, 0.2, tp.z + rz * offset);
-          _dummy.updateMatrix();
-          railInst.setMatrixAt(i * 2 + railSide, _dummy.matrix);
-        });
+      function sampleTrackAt(rawS) {
+        return sampleTrackSpecAt(EARTH_TRACK_SPEC, rawS);
       }
-      ballastInst.instanceMatrix.needsUpdate = true;
-      tieInst.instanceMatrix.needsUpdate = true;
-      railInst.instanceMatrix.needsUpdate = true;
-      ballastInst.computeBoundingSphere();
-      tieInst.computeBoundingSphere();
-      railInst.computeBoundingSphere();
-      worldGroup.add(ballastInst, tieInst, railInst);
+
+      const tieGeo = new THREE.BoxGeometry(3.6, 0.14, 0.42);
+      const unitRailGeo = new THREE.BoxGeometry(0.16, 0.18, 1.0);
+      const unitBallastGeo = new THREE.BoxGeometry(4.8, 0.06, 1.0);
+      const tieWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92 });
+      const trackRailMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.24 });
+      const trackBallastMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.95 });
+      const spaceTieMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.45, fog: false });
+      const spaceRailMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.35,
+        metalness: 0.88,
+        roughness: 0.2,
+        fog: false,
+      });
+      const spaceBallastMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88, fog: false });
+
+      function buildRailwayLoopMesh(spec, targetGroup, isSpace = false) {
+        const count = spec.tieCount || 320;
+        const step = spec.perimeter / count;
+        const baseY = spec.y - 0.16;
+        const tieInst = new THREE.InstancedMesh(tieGeo, isSpace ? spaceTieMat : tieWoodMat, count);
+        const railInst = new THREE.InstancedMesh(unitRailGeo, isSpace ? spaceRailMat : trackRailMat, count * 2);
+        const ballastInst = new THREE.InstancedMesh(unitBallastGeo, isSpace ? spaceBallastMat : trackBallastMat, count);
+        tieInst.receiveShadow = !isSpace;
+        ballastInst.receiveShadow = !isSpace;
+
+        for (let i = 0; i < count; i++) {
+          const tp = sampleTrackSpecAt(spec, i * step);
+          _dummy.position.set(tp.x, baseY + 0.03, tp.z);
+          _dummy.rotation.set(0, tp.heading, 0);
+          _dummy.scale.set(1, 1, step + 0.18);
+          _dummy.updateMatrix();
+          ballastInst.setMatrixAt(i, _dummy.matrix);
+
+          _dummy.position.set(tp.x, baseY + 0.09, tp.z);
+          _dummy.scale.set(1, 1, 1);
+          _dummy.updateMatrix();
+          tieInst.setMatrixAt(i, _dummy.matrix);
+
+          const rx = -tp.fz;
+          const rz = tp.fx;
+          _dummy.scale.set(1, 1, step + 0.14);
+          [-1.08, 1.08].forEach((offset, railSide) => {
+            _dummy.position.set(tp.x + rx * offset, baseY + 0.2, tp.z + rz * offset);
+            _dummy.updateMatrix();
+            railInst.setMatrixAt(i * 2 + railSide, _dummy.matrix);
+          });
+        }
+        ballastInst.instanceMatrix.needsUpdate = true;
+        tieInst.instanceMatrix.needsUpdate = true;
+        railInst.instanceMatrix.needsUpdate = true;
+        ballastInst.computeBoundingSphere();
+        tieInst.computeBoundingSphere();
+        railInst.computeBoundingSphere();
+        targetGroup.add(ballastInst, tieInst, railInst);
+        return { ballastInst, tieInst, railInst };
+      }
+
+      buildRailwayLoopMesh(EARTH_TRACK_SPEC, worldGroup, false);
 
       // 4 Railroad Highway Crossing Signs where Roads Cross the Track Loop
       const crossBeaconMat = new THREE.MeshStandardMaterial({
@@ -2887,12 +2976,13 @@ export function initGame() {
         if (Math.abs(Math.abs(x) - 256) < 16 && Math.abs(z) < 270) return true; // Track corridor
         if (Math.abs(Math.abs(z) - 256) < 16 && Math.abs(x) < 270) return true;
         if (x > 286 && x < 478 && z > -218 && z < 218) return true; // International Airport
-        if (x > 14 && x < 68 && z > -2200 && z < -215) return true; // North Helipad + Alpine Highway
+        if (x > 14 && x < 68 && z > -2650 && z < -215) return true; // North Helipad + Extended Alpine Highway
+        if (x > -310 && x < 390 && z > -3300 && z < -2580) return true; // Second Modern City: New Horizon City
         if (x > -482 && x < -200 && z > -195 && z < 135) return true; // Military Base + road
         if (x > 186 && x < 460 && z > -460 && z < -220) return true; // Space Center + highway
         if (Math.abs(z - 80) < 22 && x > 200 && x < 1850) return true; // Airport + Sea Bridge Highway
-        if (Math.abs(z + 40) < 20 && x < -450 && x > -2300) return true; // West Desert Highway
-        if (Math.abs(x - 40) < 22 && z > 200 && z < 1650) return true; // South Jungle Highway
+        if (Math.abs(z + 40) < 22 && x < -450 && x > -3320) return true; // Extended West Desert Highway
+        if (Math.abs(x - 40) < 22 && z > 200 && z < 2320) return true; // Extended South Jungle Highway
         if (Math.abs(z - 520) < 24 && x > 30 && x < 720) return true; // Ellahabad Link Highway & Bridge
         if (x > 475 && x < 660 && z > 350 && z < 1120) return true; // Ravi Canal River
         if (x > 650 && x < 1280 && z > 370 && z < 995) return true; // Ellahabad City
@@ -3003,10 +3093,10 @@ export function initGame() {
       const jungleGroup = new THREE.Group();
       worldGroup.add(jungleGroup);
 
-      // South Jungle Highway connecting Downtown (X=40, Z=207) -> Deep Jungle Outpost (X=40, Z=1550)
-      const jungleHighway = new THREE.Mesh(new THREE.PlaneGeometry(14, 1343), roadMatNS);
+      // Extended South Jungle Highway connecting Downtown (X=40, Z=207) -> Deep Jungle Outpost (X=40, Z=2280)
+      const jungleHighway = new THREE.Mesh(new THREE.PlaneGeometry(14, 2073), roadMatNS);
       jungleHighway.rotation.x = -Math.PI / 2;
-      jungleHighway.position.set(40, 0.045, 878.5);
+      jungleHighway.position.set(40, 0.045, 1243.5);
       jungleHighway.receiveShadow = true;
       jungleGroup.add(jungleHighway);
 
@@ -3064,13 +3154,33 @@ export function initGame() {
       jungleRiver.position.set(-100, 0.032, 835);
       jungleGroup.add(jungleRiver);
 
+      const riverBridgeMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88 });
       const riverBridgeDeck = new THREE.Mesh(
         new THREE.BoxGeometry(14, 0.16, 40),
-        new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88 })
+        riverBridgeMat
       );
       riverBridgeDeck.position.set(40, 0.06, 835);
       riverBridgeDeck.receiveShadow = true;
       jungleGroup.add(riverBridgeDeck);
+
+      // West Jungle Timber Safari Bridge & Dirt Safari Loop Trails (X = -380..40, Z = 580..1240)
+      const westRiverBridge = new THREE.Mesh(new THREE.BoxGeometry(12, 0.16, 40), riverBridgeMat);
+      westRiverBridge.position.set(-380, 0.06, 835);
+      westRiverBridge.receiveShadow = true;
+      jungleGroup.add(westRiverBridge);
+
+      const dirtTrailMat = new THREE.MeshStandardMaterial({ color: 0x5b4228, roughness: 0.96 });
+      [
+        { w: 432, d: 11, x: -170, z: 580 },
+        { w: 432, d: 11, x: -170, z: 1240 },
+        { w: 11, d: 672, x: -380, z: 910 },
+      ].forEach((dt) => {
+        const trail = new THREE.Mesh(new THREE.PlaneGeometry(dt.w, dt.d), dirtTrailMat);
+        trail.rotation.x = -Math.PI / 2;
+        trail.position.set(dt.x, 0.036, dt.z);
+        trail.receiveShadow = true;
+        jungleGroup.add(trail);
+      });
 
       // Ancient Stepped Stone Jungle Temple Ruin (-145, Z = 690)
       const templeStoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 });
@@ -3192,13 +3302,15 @@ export function initGame() {
         return jSeed / 4294967296;
       };
       let attempts = 0;
-      while (jTreePositions.length < 220 && attempts < 1400) {
+      while (jTreePositions.length < 300 && attempts < 1950) {
         attempts++;
         const tx = -1420 + nextJHash() * 1885;
         const tz = 394 + nextJHash() * 1900;
-        if (Math.abs(tx - 40) < 16 && tz < 1580) continue; // Keep jungle highway clear
+        if (Math.abs(tx - 40) < 16 && tz < 2310) continue; // Keep extended jungle highway clear
         if (Math.abs(tz - 520) < 22 && tx > 20) continue; // Keep Ellahabad link highway clear
-        if (Math.abs(tz - 835) < 23) continue; // Keep jungle river clear
+        if (Math.abs(tz - 835) < 24) continue; // Keep jungle river clear
+        if (tx > -398 && tx < 56 && (Math.abs(tz - 580) < 12 || Math.abs(tz - 1240) < 12)) continue;
+        if (Math.abs(tx + 380) < 12 && tz > 565 && tz < 1255) continue;
         if (Math.abs(tx + 145) < 24 && Math.abs(tz - 690) < 24) continue; // Keep temple clear
         let nearCamp = false;
         for (let c = 0; c < JUNGLE_CAMPS.length; c++) {
@@ -3223,6 +3335,9 @@ export function initGame() {
       jCrownTopGeo.translate(0, 9.2, 0);
       const jFernGeo = new THREE.ConeGeometry(1.75, 1.25, 6);
       jFernGeo.translate(0, 0.55, 0);
+      const jBushGeo = new THREE.DodecahedronGeometry(1.45, 0);
+      jBushGeo.scale(1.25, 0.72, 1.25);
+      jBushGeo.translate(0, 0.68, 0);
 
       const jTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4b331d, roughness: 0.95 });
       const jLeafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 });
@@ -3275,13 +3390,52 @@ export function initGame() {
         registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 145, 0, true);
       });
 
-      // Spatially Chunked Mossy Jungle Boulders (60% reduced)
+      // Spatially Chunked Dense Jungle Undergrowth Bushes (~300 bushes)
+      const jBushCells = new Map();
+      for (let i = 0; i < 300; i++) {
+        const bx = -1400 + nextJHash() * 1850;
+        const bz = 400 + nextJHash() * 1880;
+        if (Math.abs(bx - 40) < 16 && bz < 2310) continue;
+        if (Math.abs(bz - 520) < 20 && bx > 20) continue;
+        if (Math.abs(bz - 835) < 22) continue;
+        if (bx > -395 && bx < 52 && (Math.abs(bz - 580) < 11 || Math.abs(bz - 1240) < 11)) continue;
+        if (Math.abs(bx + 380) < 11 && bz > 565 && bz < 1255) continue;
+        const bs = 0.75 + nextJHash() * 1.15;
+        const key = `${Math.floor(bx / 260)}_${Math.floor(bz / 260)}`;
+        if (!jBushCells.has(key)) jBushCells.set(key, []);
+        jBushCells.get(key).push({ bx, bz, bs, rot: nextJHash() * Math.PI * 2, idx: i });
+      }
+      jBushCells.forEach((items) => {
+        const cellGroup = new THREE.Group();
+        const bInst = new THREE.InstancedMesh(jBushGeo, jLeafMat, items.length);
+        let sx = 0, sz = 0;
+        items.forEach((b, i) => {
+          sx += b.bx;
+          sz += b.bz;
+          _dummy.position.set(b.bx, 0, b.bz);
+          _dummy.rotation.set(0, b.rot, 0);
+          _dummy.scale.set(b.bs, b.bs, b.bs);
+          _dummy.updateMatrix();
+          bInst.setMatrixAt(i, _dummy.matrix);
+          bInst.setColorAt(i, jungleFoliagePalette[(b.idx + 1) % jungleFoliagePalette.length]);
+        });
+        bInst.instanceMatrix.needsUpdate = true;
+        if (bInst.instanceColor) bInst.instanceColor.needsUpdate = true;
+        bInst.computeBoundingSphere();
+        cellGroup.add(bInst);
+        jungleGroup.add(cellGroup);
+        registerDistanceCull(cellGroup, sx / items.length, sz / items.length, 135, 0, true);
+      });
+
+      // Spatially Chunked Mossy Jungle Boulders
       const rockGeo = new THREE.DodecahedronGeometry(1.45, 0);
       const rockCells = new Map();
-      for (let i = 0; i < 52; i++) {
+      for (let i = 0; i < 82; i++) {
         const rx = -1380 + nextJHash() * 1840;
         const rz = 400 + nextJHash() * 1840;
+        if (Math.abs(rx - 40) < 15 && rz < 2310) continue;
         if (Math.abs(rz - 520) < 18 && rx > 25) continue;
+        if (Math.abs(rz - 835) < 20) continue;
         const rs = 0.7 + nextJHash() * 1.5;
         const rot = [nextJHash(), nextJHash(), nextJHash()];
         const key = `${Math.floor(rx / 300)}_${Math.floor(rz / 300)}`;
@@ -3326,10 +3480,10 @@ export function initGame() {
       desertFloor.receiveShadow = true;
       worldGroup.add(desertFloor);
 
-      // West Desert Highway connecting Military Gate (X=-470) out to Desert Canyon (-2200)
-      const desertHwy = new THREE.Mesh(new THREE.PlaneGeometry(1730, 14), roadMatEW);
+      // Extended West Desert Highway connecting Military Gate (X=-470) out to Far West Desert (-3250)
+      const desertHwy = new THREE.Mesh(new THREE.PlaneGeometry(2780, 14), roadMatEW);
       desertHwy.rotation.x = -Math.PI / 2;
-      desertHwy.position.set(-1335, 0.045, -40);
+      desertHwy.position.set(-1860, 0.045, -40);
       desertHwy.receiveShadow = true;
       worldGroup.add(desertHwy);
 
@@ -3392,10 +3546,10 @@ export function initGame() {
       snowFloor.receiveShadow = true;
       worldGroup.add(snowFloor);
 
-      // North Alpine Highway extending past Helipad (X=40, Z=-335 .. -2150)
-      const alpineHwy = new THREE.Mesh(new THREE.PlaneGeometry(14, 1815), roadMatNS);
+      // Extended North Alpine Express Highway connecting Downtown (Z=-335) -> New Horizon City (Z=-2620)
+      const alpineHwy = new THREE.Mesh(new THREE.PlaneGeometry(14, 2285), roadMatNS);
       alpineHwy.rotation.x = -Math.PI / 2;
-      alpineHwy.position.set(40, 0.045, -1242.5);
+      alpineHwy.position.set(40, 0.045, -1477.5);
       alpineHwy.receiveShadow = true;
       worldGroup.add(alpineHwy);
 
@@ -3526,6 +3680,146 @@ export function initGame() {
         minZ: HARBOR_ISLAND.z - 80 - 6.4,
         maxZ: HARBOR_ISLAND.z - 80 + 6.4,
         maxY: 42,
+      });
+
+      // -----------------------------------------------------------------------
+      // 4H-B. Second Modern Metropolis: New Horizon City (Z = -3260..-2620)
+      //       Connected ~3 km North via Extended North Express Highway (X = 40)
+      // -----------------------------------------------------------------------
+      const NEW_HORIZON_BOUNDS = { minX: -280, maxX: 360, minZ: -3260, maxZ: -2620 };
+      const nhGroup = new THREE.Group();
+      worldGroup.add(nhGroup);
+
+      const nhCityBaseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 });
+      const nhCitySlab = new THREE.Mesh(new THREE.PlaneGeometry(640, 640), nhCityBaseMat);
+      nhCitySlab.rotation.x = -Math.PI / 2;
+      nhCitySlab.position.set(40, 0.032, -2940);
+      nhCitySlab.receiveShadow = true;
+      nhGroup.add(nhCitySlab);
+
+      const nhRoadXs = [-200, -80, 40, 160, 280];
+      const nhRoadZs = [-3180, -3060, -2940, -2820, -2700];
+      nhRoadXs.forEach((rx) => {
+        const rd = new THREE.Mesh(new THREE.PlaneGeometry(14, 614), roadMatNS);
+        rd.rotation.x = -Math.PI / 2;
+        rd.position.set(rx, 0.052, -2940);
+        rd.receiveShadow = true;
+        nhGroup.add(rd);
+      });
+      nhRoadZs.forEach((rz) => {
+        const rd = new THREE.Mesh(new THREE.PlaneGeometry(614, 14), roadMatEW);
+        rd.rotation.x = -Math.PI / 2;
+        rd.rotation.z = Math.PI / 2;
+        rd.position.set(40, 0.054, rz);
+        rd.receiveShadow = true;
+        nhGroup.add(rd);
+      });
+
+      // New Horizon City Helipad Plaza (280, -2700)
+      const nhHeliPad = new THREE.Mesh(new THREE.CylinderGeometry(16, 17, 0.22, 20), concreteMat);
+      nhHeliPad.position.set(280, 0.12, -2700);
+      nhGroup.add(nhHeliPad);
+      const nhHeliRing = new THREE.Mesh(
+        new THREE.RingGeometry(11, 13, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+      );
+      nhHeliRing.rotation.x = -Math.PI / 2;
+      nhHeliRing.position.set(280, 0.25, -2700);
+      nhGroup.add(nhHeliRing);
+
+      // Spatially Chunked Skyscrapers, Glass Towers & Streetlights in New Horizon City
+      const nhChunks = new Map();
+      const getNhChunk = (x, z) => {
+        const key = `${x < 40 ? 'W' : 'E'}_${z < -2940 ? 'N' : 'S'}`;
+        if (!nhChunks.has(key)) {
+          nhChunks.set(key, { group: new THREE.Group(), cx: x < 40 ? -120 : 200, cz: z < -2940 ? -3100 : -2780 });
+        }
+        return nhChunks.get(key).group;
+      };
+      const nhTowerMats = [
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.32 }),
+        new THREE.MeshStandardMaterial({ color: 0x0f3b5c, metalness: 0.62, roughness: 0.26 }),
+        new THREE.MeshStandardMaterial({ color: 0x312e81, metalness: 0.48, roughness: 0.34 }),
+        new THREE.MeshStandardMaterial({ color: 0x3f3f46, metalness: 0.42, roughness: 0.44 }),
+      ];
+      const nhGlassBandMat = new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.55,
+        metalness: 0.72,
+        roughness: 0.2,
+      });
+      const nhLampGlowMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xfbbf24,
+        emissiveIntensity: 2.2,
+      });
+
+      const nhBlockXs = [-140, -20, 100, 220];
+      const nhBlockZs = [-3120, -3000, -2880, -2760];
+      nhBlockXs.forEach((bx, bi) => {
+        nhBlockZs.forEach((bz, bj) => {
+          const chunk = getNhChunk(bx, bz);
+          const pad = new THREE.Mesh(sharedUnitBox, concreteMat);
+          pad.scale.set(92, 0.22, 92);
+          pad.position.set(bx, 0.11, bz);
+          pad.receiveShadow = true;
+          chunk.add(pad);
+
+          const towersInBlock = (bi + bj) % 2 === 0
+            ? [{ ox: -20, oz: -18, w: 26, d: 26, h: 36 + ((bi * 7 + bj * 11) % 24) }, { ox: 20, oz: 18, w: 24, d: 24, h: 24 + ((bi * 5 + bj * 9) % 18) }]
+            : [{ ox: 0, oz: 0, w: 36, d: 34, h: 30 + ((bi * 13 + bj * 7) % 28) }];
+
+          towersInBlock.forEach((tw, ti) => {
+            const tx = bx + tw.ox;
+            const tz = bz + tw.oz;
+            const mat = nhTowerMats[(bi + bj + ti) % nhTowerMats.length];
+            const mesh = new THREE.Mesh(sharedUnitBox, mat);
+            mesh.scale.set(tw.w, tw.h, tw.d);
+            mesh.position.set(tx, tw.h * 0.5 + 0.18, tz);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            chunk.add(mesh);
+
+            const crown = new THREE.Mesh(sharedUnitBox, nhGlassBandMat);
+            crown.scale.set(tw.w * 0.84, 1.4, tw.d * 0.84);
+            crown.position.set(tx, tw.h + 0.8, tz);
+            chunk.add(crown);
+
+            if (tw.h > 40) {
+              const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.65, 9, 6), steelMat);
+              spire.position.set(tx, tw.h + 5.5, tz);
+              chunk.add(spire);
+            }
+
+            colliders.push({
+              minX: tx - tw.w * 0.5,
+              maxX: tx + tw.w * 0.5,
+              minZ: tz - tw.d * 0.5,
+              maxZ: tz + tw.d * 0.5,
+              maxY: tw.h + 2,
+            });
+          });
+        });
+      });
+
+      // Streetlights lining New Horizon City avenues
+      nhRoadXs.forEach((rx) => {
+        [-3120, -3000, -2880, -2760].forEach((lz, li) => {
+          const chunk = getNhChunk(rx, lz);
+          const side = li % 2 === 0 ? -8.5 : 8.5;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 6.4, 6), steelMat);
+          pole.position.set(rx + side, 3.2, lz);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.14), steelMat);
+          arm.position.set(rx + side - Math.sign(side) * 0.7, 6.3, lz);
+          const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.34), nhLampGlowMat);
+          bulb.position.set(rx + side - Math.sign(side) * 1.35, 6.18, lz);
+          chunk.add(pole, arm, bulb);
+        });
+      });
+      nhChunks.forEach((ch) => {
+        nhGroup.add(ch.group);
+        registerDistanceCull(ch.group, ch.cx, ch.cz, 240, 0, false);
       });
 
       // -----------------------------------------------------------------------
@@ -4193,6 +4487,8 @@ export function initGame() {
         { x: 1078, z: 510.8 },
         { x: 1124, z: 529.2 },
       ];
+      const cartWheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+      const buntingWireMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
       stallPlacements.forEach((sp, idx) => {
         const stg = new THREE.Group();
         stg.position.set(sp.x, 0.04, sp.z);
@@ -4202,7 +4498,7 @@ export function initGame() {
         stg.add(cartDeck);
 
         [-1.1, 1.1].forEach((wx) => {
-          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 10), tireMat);
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 10), cartWheelMat);
           wh.rotation.x = Math.PI / 2;
           wh.position.set(wx, 0.42, 0.85);
           stg.add(wh);
@@ -4244,7 +4540,7 @@ export function initGame() {
       // Overhead Festive Bazaar Bunting Flags crossing Main Bazaar Road (Y = 6.2m)
       const buntingColors = [0x16a34a, 0xfacc15, 0xef4444, 0xf8fafc];
       [796, 862, 926, 996, 1062, 1126].forEach((bx) => {
-        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 18, 5), carbonMat);
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 18, 5), buntingWireMat);
         wire.rotation.x = Math.PI / 2;
         wire.position.set(bx, 6.4, 520);
         bazaarGroup.add(wire);
@@ -4558,8 +4854,10 @@ export function initGame() {
         // 2 Military Base coins
         { x: -345, y: 1.35, z: -40 },
         { x: -434, y: 2.4, z: -70 },
-        // 2 Outer Space Coins (Moon Base & Orbital Space Station!)
-        { x: MOON_BASE.x, y: MOON_BASE.surfaceY + 1.5, z: MOON_BASE.z },
+        // Outer Space Planet Coins (Moon, Mars, Titan & Orbital Space Station!)
+        { x: MOON_BASE.x - 10, y: MOON_BASE.surfaceY + 1.5, z: MOON_BASE.z + 2 },
+        { x: MARS_BASE.x - 10, y: MARS_BASE.surfaceY + 1.5, z: MARS_BASE.z + 2 },
+        { x: TITAN_BASE.x - 10, y: TITAN_BASE.surfaceY + 1.5, z: TITAN_BASE.z + 2 },
         { x: SPACE_STATION.x, y: SPACE_STATION.surfaceY + 1.5, z: SPACE_STATION.z },
         // 3 Dense Jungle Biome Coins
         { x: 40, y: 1.35, z: 610 },
@@ -4579,6 +4877,11 @@ export function initGame() {
         { x: 575, y: 8.6, z: 520 },
         { x: 960, y: 1.35, z: 520 },
         { x: 916, y: 1.65, z: 486 },
+        // 3 New Horizon City Coins & 1 Deep Jungle Coin
+        { x: 40, y: 1.35, z: -2940 },
+        { x: 160, y: 1.35, z: -2820 },
+        { x: 280, y: 1.45, z: -2700 },
+        { x: 40, y: 1.35, z: 1680 },
       ];
 
       const coinOuterGeo = new THREE.TorusGeometry(0.95, 0.22, 12, 28);
@@ -5334,6 +5637,107 @@ export function initGame() {
           { x: 1.32, z: 0.7, isFront: false },
           { x: -1.32, z: 2.7, isFront: false },
           { x: 1.32, z: 2.7, isFront: false },
+        ].forEach((wc) => {
+          const steerPivot = new THREE.Group();
+          steerPivot.position.set(wc.x, tWheelR, wc.z);
+          const spinGroup = new THREE.Group();
+          const tire = new THREE.Mesh(tTireGeo, tireMat);
+          tire.castShadow = true;
+          spinGroup.add(tire);
+          steerPivot.add(spinGroup);
+          root.add(steerPivot);
+          wheels.push({ steerPivot, spinGroup, isFront: wc.isFront });
+        });
+
+        return { root, body, wheels, tailMat, riderGroup };
+      }
+
+      const heavyTruckCabMat = new THREE.MeshStandardMaterial({
+        color: 0xea580c,
+        metalness: 0.48,
+        roughness: 0.34,
+      });
+      const heavyTruckBedMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.45,
+        roughness: 0.58,
+      });
+
+      function buildHeavyTruck() {
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        body.rotation.order = 'YXZ';
+        root.add(body);
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.46, 8.9), carbonMat);
+        chassis.position.set(0, 0.85, 0);
+        chassis.castShadow = true;
+        body.add(chassis);
+
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.85, 2.65), heavyTruckCabMat);
+        cab.position.set(0, 1.82, -2.25);
+        cab.castShadow = true;
+        body.add(cab);
+
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.05, 1.45), heavyTruckCabMat);
+        hood.position.set(0, 1.42, -3.95);
+        hood.castShadow = true;
+        body.add(hood);
+
+        const bullbar = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.55, 0.26), chromeMat);
+        bullbar.position.set(0, 1.08, -4.74);
+        body.add(bullbar);
+
+        [-1.08, 1.08].forEach((sx) => {
+          const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.2, 8), chromeMat);
+          stack.position.set(sx, 2.35, -1.05);
+          body.add(stack);
+        });
+
+        const riderGroup = buildSeatedPlayerMesh('cockpit');
+        riderGroup.position.set(-0.62, 1.82, -2.25);
+        riderGroup.scale.setScalar(0.92);
+        body.add(riderGroup);
+
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.78, 0.14), cockpitGlassMat);
+        windshield.position.set(0, 2.22, -3.58);
+        windshield.renderOrder = 2;
+        body.add(windshield);
+
+        // Flatbed Cargo Box & Secured Supply Crates
+        const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.36, 5.2), heavyTruckBedMat);
+        bedFloor.position.set(0, 1.16, 1.85);
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 5.2), heavyTruckBedMat);
+        sideL.position.set(-1.27, 1.68, 1.85);
+        const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 5.2), heavyTruckBedMat);
+        sideR.position.set(1.27, 1.68, 1.85);
+        const crate1 = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.05, 2.0), trainWoodMat);
+        crate1.position.set(0, 1.86, 1.05);
+        crate1.castShadow = true;
+        const crate2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.8), heavyTruckCabMat);
+        crate2.position.set(0, 1.78, 3.25);
+        body.add(bedFloor, sideL, sideR, crate1, crate2);
+
+        const tailMat = neonTailMat.clone();
+        [-0.95, 0.95].forEach((lx) => {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.08), headlightMat);
+          hl.position.set(lx, 1.15, -4.68);
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.08), tailMat);
+          tl.position.set(lx, 1.15, 4.48);
+          body.add(hl, tl);
+        });
+
+        const tWheelR = 0.56;
+        const tTireGeo = new THREE.CylinderGeometry(tWheelR, tWheelR, 0.4, 14);
+        tTireGeo.rotateZ(Math.PI / 2);
+        const wheels = [];
+        [
+          { x: -1.34, z: -2.95, isFront: true },
+          { x: 1.34, z: -2.95, isFront: true },
+          { x: -1.34, z: 0.75, isFront: false },
+          { x: 1.34, z: 0.75, isFront: false },
+          { x: -1.34, z: 2.75, isFront: false },
+          { x: 1.34, z: 2.75, isFront: false },
         ].forEach((wc) => {
           const steerPivot = new THREE.Group();
           steerPivot.position.set(wc.x, tWheelR, wc.z);
@@ -6539,6 +6943,19 @@ export function initGame() {
           canDrift: true,
           maxHp: 85,
         },
+        truck: {
+          label: 'Heavy Truck',
+          maxSpeed: 36,
+          maxReverse: 13,
+          accel: 22,
+          turnRate: 1.95,
+          wheelRadius: 0.56,
+          radius: 2.55,
+          mass: 4.5,
+          camDist: 13.8,
+          camHeight: 5.5,
+          maxHp: 300,
+        },
       };
 
       const wreckFlameGeo = new THREE.ConeGeometry(0.65, 1.85, 7);
@@ -6579,6 +6996,7 @@ export function initGame() {
         else if (type === 'helicopter') model = buildHelicopter();
         else if (type === 'tank') model = buildTank();
         else if (type === 'armytruck') model = buildArmyTruck();
+        else if (type === 'truck') model = buildHeavyTruck();
         else if (type === 'bicycle') model = buildBicycle();
         else if (type === 'motorcycle') model = buildMotorcycle();
         else if (type === 'rickshaw') model = buildAutoRickshaw();
@@ -6600,6 +7018,7 @@ export function initGame() {
         scene.add(model.root);
 
         const maxHp = VEHICLE_SPECS[type].maxHp || 100;
+        const resolvedTrackSpec = opts.trackSpec || (type === 'train' ? EARTH_TRACK_SPEC : null);
         const entity = {
           id: nextVehicleId++,
           type,
@@ -6634,11 +7053,14 @@ export function initGame() {
           smokeTick: 0,
           burnTick: 0,
           trackS: opts.trackS || 0,
+          trackSpec: resolvedTrackSpec,
+          defaultTrainSpeed: opts.trainSpeed !== undefined ? opts.trainSpeed : 17,
           trainSpeed: opts.trainSpeed !== undefined ? opts.trainSpeed : 17,
           isSpawned: !!opts.isSpawned,
           home: { x, y, z, heading, trackS: opts.trackS || 0 },
         };
         vehicles.push(entity);
+        if (type === 'train') trainsList.push(entity);
         return entity;
       }
 
@@ -6744,6 +7166,179 @@ export function initGame() {
         { x: 944, y: 0.06, z: 494, h: Math.PI },
         { x: 888, y: 0.06, z: 812, h: -Math.PI / 2 },
       ].forEach((p) => createVehicleEntity('rickshaw', p.x, p.y, p.z, p.h));
+
+      // Heavy Cargo Trucks on Earth Highways, Airport, Jungle Trailhead & New Horizon City
+      [
+        { x: 26, y: 0.06, z: 120, h: 0 },
+        { x: 325, y: 0.1, z: -45, h: -Math.PI / 2 },
+        { x: 52, y: 0.06, z: 556, h: Math.PI },
+        { x: -380, y: 0.06, z: 635, h: Math.PI },
+        { x: 752, y: 0.06, z: 505, h: -Math.PI / 2 },
+        { x: 56, y: 0.06, z: -2685, h: 0 },
+      ].forEach((p) => createVehicleEntity('truck', p.x, p.y, p.z, p.h));
+      createVehicleEntity('car', 52, 0.06, 1520, Math.PI);
+
+      // New Horizon City Second Metropolis Fleet (Cars, Bikes, Bicycles, Bus & Helipad Helicopter)
+      createVehicleEntity('car', 28, 0.06, -2930, 0);
+      createVehicleEntity('car', -88, 0.06, -2820, Math.PI / 2);
+      createVehicleEntity('motorcycle', 50, 0.12, -2945, Math.PI);
+      createVehicleEntity('motorcycle', 165, 0.12, -3060, -Math.PI / 2);
+      createVehicleEntity('bicycle', 32, 0.12, -2915, 0);
+      createVehicleEntity('bicycle', -72, 0.12, -2940, Math.PI);
+      createVehicleEntity('bus', 152, 0.06, -2820, 0);
+      createVehicleEntity('helicopter', 280, 0.25, -2700, Math.PI);
+
+      // -----------------------------------------------------------------------
+      // 6B. Space Planet Airports, Helipads, Railways, Trains & Vehicle Fleets
+      //     Built cleanly on Moon (526.2), Mars (540.2) & Titan (560.2)
+      // -----------------------------------------------------------------------
+      const spaceRunwayMat = new THREE.MeshStandardMaterial({
+        map: makeRunwayTexture(),
+        roughness: 0.72,
+        metalness: 0.1,
+        fog: false,
+      });
+      const spaceApronMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.84,
+        fog: false,
+      });
+      const spaceHeliMarkMat = new THREE.MeshStandardMaterial({
+        map: makeHelipadTexture(),
+        roughness: 0.68,
+        fog: false,
+      });
+      const spaceTowerMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.48,
+        metalness: 0.35,
+        fog: false,
+      });
+      const spaceRwLightGeo = new THREE.SphereGeometry(0.32, 6, 5);
+
+      function buildSpacePlanetInfrastructure(base, accentHex) {
+        const infraGroup = new THREE.Group();
+        spaceGroup.add(infraGroup);
+        registerDistanceCull(infraGroup, base.x, base.z, 260, base.surfaceY, false);
+
+        const y0 = base.surfaceY;
+
+        // 1. Planetary Airport Runway (132m E-W x 18m N-S)
+        const runwayMesh = new THREE.Mesh(new THREE.PlaneGeometry(18, 132), spaceRunwayMat);
+        runwayMesh.rotation.order = 'YXZ';
+        runwayMesh.rotation.set(-Math.PI / 2, Math.PI / 2, 0);
+        runwayMesh.position.set(base.x, y0 + 0.04, base.z - 22);
+        infraGroup.add(runwayMesh);
+
+        // Runway edge beacon lights (instanced)
+        const lightMat = new THREE.MeshBasicMaterial({ color: accentHex, fog: false });
+        const rwLights = new THREE.InstancedMesh(spaceRwLightGeo, lightMat, 26);
+        let li = 0;
+        for (let rx = -60; rx <= 60; rx += 10) {
+          if (li + 2 <= 26) {
+            [-9.5, 9.5].forEach((rz) => {
+              _dummy.position.set(base.x + rx, y0 + 0.28, base.z - 22 + rz);
+              _dummy.rotation.set(0, 0, 0);
+              _dummy.scale.set(1, 1, 1);
+              _dummy.updateMatrix();
+              rwLights.setMatrixAt(li++, _dummy.matrix);
+            });
+          }
+        }
+        rwLights.count = li;
+        rwLights.instanceMatrix.needsUpdate = true;
+        rwLights.computeBoundingSphere();
+        infraGroup.add(rwLights);
+
+        // 2. Spaceport Parking Apron & Perimeter Safety Ring
+        const apronMesh = new THREE.Mesh(new THREE.BoxGeometry(66, 0.14, 30), spaceApronMat);
+        apronMesh.position.set(base.x - 4, y0 + 0.02, base.z + 12);
+        infraGroup.add(apronMesh);
+
+        const rimRing = new THREE.Mesh(
+          new THREE.TorusGeometry(base.landRadius - 2.5, 0.45, 6, 48),
+          lightMat
+        );
+        rimRing.rotation.x = Math.PI / 2;
+        rimRing.position.set(base.x, y0 + 0.25, base.z);
+        infraGroup.add(rimRing);
+
+        // 3. Spaceport Control Tower (X = +50, Z = +24)
+        const tx = base.x + 50;
+        const tz = base.z + 24;
+        const towerShaft = new THREE.Mesh(new THREE.BoxGeometry(6.4, 18, 6.4), spaceTowerMat);
+        towerShaft.position.set(tx, y0 + 9, tz);
+        const towerCab = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.6, 4.2, 3.8, 8),
+          new THREE.MeshStandardMaterial({
+            color: accentHex,
+            emissive: accentHex,
+            emissiveIntensity: 0.45,
+            roughness: 0.25,
+            fog: false,
+          })
+        );
+        towerCab.position.set(tx, y0 + 19.6, tz);
+        const towerRoof = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.8, 0.6, 8), spaceTowerMat);
+        towerRoof.position.set(tx, y0 + 21.8, tz);
+        infraGroup.add(towerShaft, towerCab, towerRoof);
+        colliders.push({
+          minX: tx - 4.0,
+          maxX: tx + 4.0,
+          minZ: tz - 4.0,
+          maxZ: tz + 4.0,
+          minY: y0,
+          maxY: y0 + 22.5,
+        });
+
+        // 4. Space Helipad (X = -50, Z = +26)
+        const hx = base.x - 50;
+        const hz = base.z + 26;
+        const hBase = new THREE.Mesh(new THREE.BoxGeometry(22, 0.24, 22), spaceApronMat);
+        hBase.position.set(hx, y0 + 0.08, hz);
+        const hMark = new THREE.Mesh(new THREE.PlaneGeometry(20.5, 20.5), spaceHeliMarkMat);
+        hMark.rotation.x = -Math.PI / 2;
+        hMark.position.set(hx, y0 + 0.22, hz);
+        infraGroup.add(hBase, hMark);
+        [-9.5, 9.5].forEach((bx) => {
+          [-9.5, 9.5].forEach((bz) => {
+            const bMat = new THREE.MeshStandardMaterial({
+              color: 0xfacc15,
+              emissive: 0xf59e0b,
+              emissiveIntensity: 2.0,
+              fog: false,
+            });
+            const bm = new THREE.Mesh(spaceRwLightGeo, bMat);
+            bm.position.set(hx + bx, y0 + 0.35, hz + bz);
+            infraGroup.add(bm);
+            heliBeacons.push(bMat);
+          });
+        });
+
+        // 5. Closed Planetary Railway Loop & Drivable 3-Car Planetary Train
+        const planetTrackSpec = makeTrackSpec(base.x, base.z, y0 + 0.16, 86, 72, 24, 180);
+        allTrackSpecs.push(planetTrackSpec);
+        buildRailwayLoopMesh(planetTrackSpec, infraGroup, true);
+        const startTP = sampleTrackSpecAt(planetTrackSpec, 40);
+        createVehicleEntity('train', startTP.x, y0 + 0.16, startTP.z, startTP.heading, {
+          trackSpec: planetTrackSpec,
+          trackS: 40,
+          trainSpeed: 12,
+        });
+
+        // 6. Full Rideable Planetary Fleet (Airplane, Helicopter, Car, Truck, Motorcycle, Bicycle & Space Car)
+        createVehicleEntity('airplane', base.x + 48, y0 + 0.08, base.z - 22, Math.PI / 2);
+        createVehicleEntity('helicopter', hx, y0 + 0.3, hz, Math.PI);
+        createVehicleEntity('car', base.x - 18, y0 + 0.06, base.z + 12, 0);
+        createVehicleEntity('truck', base.x + 12, y0 + 0.06, base.z + 14, 0);
+        createVehicleEntity('motorcycle', base.x - 28, y0 + 0.14, base.z + 12, 0);
+        createVehicleEntity('bicycle', base.x - 36, y0 + 0.14, base.z + 12, 0);
+        createVehicleEntity('spacecar', base.x + 26, y0 + 0.08, base.z + 12, 0);
+      }
+
+      buildSpacePlanetInfrastructure(MOON_BASE, 0x38bdf8);
+      buildSpacePlanetInfrastructure(MARS_BASE, 0xf97316);
+      buildSpacePlanetInfrastructure(TITAN_BASE, 0xfacc15);
 
       const contactShadow = new THREE.Mesh(
         new THREE.PlaneGeometry(3.4, 5.6),
@@ -6983,6 +7578,30 @@ export function initGame() {
             root.add(w);
             carWheels.push(w);
           });
+        } else if (variant === 'truck') {
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.55, 2.2), bodyMat);
+          cab.position.set(0, 1.48, -1.85);
+          cab.castShadow = true;
+          const bed = new THREE.Mesh(new THREE.BoxGeometry(2.42, 1.05, 4.1), heavyTruckBedMat);
+          bed.position.set(0, 1.15, 1.35);
+          bed.castShadow = true;
+          const win = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.56, 0.14), glassMat);
+          win.position.set(0, 1.82, -2.96);
+          root.add(cab, bed, win);
+          [
+            [-1.2, -2.1],
+            [1.2, -2.1],
+            [-1.2, 0.6],
+            [1.2, 0.6],
+            [-1.2, 2.3],
+            [1.2, 2.3],
+          ].forEach(([wx, wz]) => {
+            const w = new THREE.Mesh(trafficWheelGeo, tireMat);
+            w.scale.setScalar(1.38);
+            w.position.set(wx, 0.47, wz);
+            root.add(w);
+            carWheels.push(w);
+          });
         } else if (variant === 'van') {
           const vanBody = new THREE.Mesh(new THREE.BoxGeometry(1.98, 1.55, 4.6), bodyMat);
           vanBody.position.y = 1.15;
@@ -7203,6 +7822,27 @@ export function initGame() {
           { x: 1160 - laneOffset, z: 520 - laneOffset },
           { x: 760 + laneOffset, z: 520 - laneOffset },
         ],
+        // Loop 9: New Horizon City Outer Boulevard Ring
+        [
+          { x: -200 + laneOffset, z: -3180 + laneOffset },
+          { x: 280 - laneOffset, z: -3180 + laneOffset },
+          { x: 280 - laneOffset, z: -2700 - laneOffset },
+          { x: -200 + laneOffset, z: -2700 - laneOffset },
+        ],
+        // Loop 10: New Horizon City Central Avenue Loop
+        [
+          { x: -80 + laneOffset, z: -3060 + laneOffset },
+          { x: 160 - laneOffset, z: -3060 + laneOffset },
+          { x: 160 - laneOffset, z: -2820 - laneOffset },
+          { x: -80 + laneOffset, z: -2820 - laneOffset },
+        ],
+        // Loop 11: Dangerous Jungle Safari Off-Road Loop
+        [
+          { x: -380, z: 580 },
+          { x: 40, z: 580 },
+          { x: 40, z: 1240 },
+          { x: -380, z: 1240 },
+        ],
       ];
       const trafficColors = [0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xe2e8f0, 0x06b6d4, 0xf97316, 0xec4899];
       const trafficVariants = ['sedan', 'sedan', 'van', 'bus', 'moto', 'bike', 'sedan', 'van'];
@@ -7292,6 +7932,85 @@ export function initGame() {
           distSq: 0,
         });
       });
+
+      // 6 New Horizon City AI Traffic Vehicles (distance-culled until player drives North)
+      const newHorizonTrafficSpecs = [
+        { loopIdx: 9, wpIdx: 0, t: 0.25, variant: 'sedan', color: 0x38bdf8 },
+        { loopIdx: 9, wpIdx: 1, t: 0.55, variant: 'bus', color: 0x0ea5e9 },
+        { loopIdx: 9, wpIdx: 2, t: 0.45, variant: 'truck', color: 0xea580c },
+        { loopIdx: 10, wpIdx: 0, t: 0.4, variant: 'van', color: 0xe2e8f0 },
+        { loopIdx: 10, wpIdx: 1, t: 0.7, variant: 'moto', color: 0xf43f5e },
+        { loopIdx: 10, wpIdx: 2, t: 0.3, variant: 'sedan', color: 0x8b5cf6 },
+      ];
+      newHorizonTrafficSpecs.forEach((ns, idx) => {
+        const loop = trafficLoops[ns.loopIdx];
+        const nextIdx = (ns.wpIdx + 1) % loop.length;
+        const a = loop[ns.wpIdx];
+        const b = loop[nextIdx];
+        const x = THREE.MathUtils.lerp(a.x, b.x, ns.t);
+        const z = THREE.MathUtils.lerp(a.z, b.z, ns.t);
+        const heading = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+        const visual = buildTrafficVehicleMesh(ns.color, ns.variant);
+        visual.root.position.set(x, 0.05, z);
+        visual.root.rotation.y = heading;
+        const spd = ns.variant === 'bus' || ns.variant === 'truck' ? 12.0 : ns.variant === 'moto' ? 19.0 : 15.0;
+        trafficCars.push({
+          ...visual,
+          x,
+          y: 0.05,
+          z,
+          vx: 0,
+          vz: 0,
+          heading,
+          speed: spd + (idx % 2) * 1.4,
+          loop,
+          targetWp: nextIdx,
+          wheelSpin: 0,
+          hp: ns.variant === 'bus' || ns.variant === 'truck' ? 6 : 4,
+          maxHp: ns.variant === 'bus' || ns.variant === 'truck' ? 6 : 4,
+          disabledTimer: 0,
+          active: true,
+          distSq: 0,
+        });
+      });
+      // 4 Jungle Safari Off-Road Trucks & Expedition Vans (Loop 11)
+      const jungleTrafficSpecs = [
+        { loopIdx: 11, wpIdx: 0, t: 0.35, variant: 'truck', color: 0x3f6212 },
+        { loopIdx: 11, wpIdx: 1, t: 0.55, variant: 'van', color: 0xb45309 },
+        { loopIdx: 11, wpIdx: 2, t: 0.42, variant: 'truck', color: 0x713f12 },
+        { loopIdx: 11, wpIdx: 3, t: 0.62, variant: 'van', color: 0x4d7c0f },
+      ];
+      jungleTrafficSpecs.forEach((js, idx) => {
+        const loop = trafficLoops[js.loopIdx];
+        const nextIdx = (js.wpIdx + 1) % loop.length;
+        const a = loop[js.wpIdx];
+        const b = loop[nextIdx];
+        const x = THREE.MathUtils.lerp(a.x, b.x, js.t);
+        const z = THREE.MathUtils.lerp(a.z, b.z, js.t);
+        const heading = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+        const visual = buildTrafficVehicleMesh(js.color, js.variant);
+        visual.root.position.set(x, 0.05, z);
+        visual.root.rotation.y = heading;
+        trafficCars.push({
+          ...visual,
+          x,
+          y: 0.05,
+          z,
+          vx: 0,
+          vz: 0,
+          heading,
+          speed: 11.5 + (idx % 2) * 1.5,
+          loop,
+          targetWp: nextIdx,
+          wheelSpin: 0,
+          hp: js.variant === 'truck' ? 6 : 4,
+          maxHp: js.variant === 'truck' ? 6 : 4,
+          disabledTimer: 0,
+          active: true,
+          distSq: 0,
+        });
+      });
+
       const trafficIndices = trafficCars.map((_, idx) => idx);
 
       // Create 4 Police Interceptor Cruisers (hidden until wanted stars trigger)
@@ -7388,6 +8107,13 @@ export function initGame() {
         { x: 1030, z: 660, ax: 'z', span: 44 },
         { x: 930, z: 620, ax: 'x', span: 55 },
         { x: 916, z: 484, ax: 'x', span: 16 },
+        // New Horizon City Sidewalk Pedestrians
+        { x: 28, z: -2940, ax: 'z', span: 44 },
+        { x: 52, z: -2820, ax: 'x', span: 42 },
+        { x: -92, z: -2940, ax: 'z', span: 46 },
+        { x: 172, z: -2940, ax: 'z', span: 46 },
+        { x: 40, z: -3072, ax: 'x', span: 44 },
+        { x: 160, z: -2712, ax: 'x', span: 38 },
       ];
       const pedestrians = PED_SPAWNS.map((ps, idx) => {
         const visual = buildCityPedestrianMesh(pedShirtMats[idx % pedShirtMats.length]);
@@ -7801,6 +8527,10 @@ export function initGame() {
         { kind: 'raptor', x: 130, z: 545 },
         { kind: 'triceratops', x: -75, z: 745 },
         { kind: 'stegosaurus', x: 85, z: 675 },
+        { kind: 'trex', x: -290, z: 1080 },
+        { kind: 'raptor', x: -120, z: 1180 },
+        { kind: 'raptor', x: 185, z: 960 },
+        { kind: 'triceratops', x: -460, z: 760 },
       ];
       const dinosaurs = DINO_SPAWNS.map((ds, idx) => {
         const meshData = buildDinosaurMesh(ds.kind);
@@ -7826,7 +8556,91 @@ export function initGame() {
         };
       });
 
-      // Hostile Jungle Tribe Warriors guarding the 5 Campfires
+      // Animated Roaring 3D Jungle Lions
+      const lionFurMat = new THREE.MeshStandardMaterial({ color: 0xd99b38, roughness: 0.78 });
+      const lionManeMat = new THREE.MeshStandardMaterial({ color: 0x5c2e0e, roughness: 0.88 });
+      const lionBellyMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.84 });
+
+      function buildLionMesh() {
+        const root = new THREE.Group();
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.78, 1.82), lionFurMat);
+        torso.position.set(0, 0.96, 0);
+        torso.castShadow = true;
+        const belly = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.2, 1.5), lionBellyMat);
+        belly.position.set(0, 0.62, 0);
+        const mane = new THREE.Mesh(new THREE.DodecahedronGeometry(0.66, 0), lionManeMat);
+        mane.scale.set(1.05, 1.12, 0.85);
+        mane.position.set(0, 1.24, -0.82);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.62), lionFurMat);
+        head.position.set(0, 1.26, -1.16);
+        const jawGroup = new THREE.Group();
+        jawGroup.position.set(0, 1.06, -1.04);
+        const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.5), lionBellyMat);
+        jaw.position.set(0, -0.05, -0.2);
+        jawGroup.add(jaw);
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.06), dinoEyeMat);
+        eyeL.position.set(-0.18, 1.36, -1.46);
+        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.06), dinoEyeMat);
+        eyeR.position.set(0.18, 1.36, -1.46);
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 1.18, 0.88);
+        const tailShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.95, 5), lionFurMat);
+        tailShaft.rotation.x = Math.PI * 0.34;
+        tailShaft.position.set(0, -0.18, 0.4);
+        const tailTuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), lionManeMat);
+        tailTuft.position.set(0, -0.34, 0.82);
+        tailGroup.add(tailShaft, tailTuft);
+        root.add(torso, belly, mane, head, jawGroup, eyeL, eyeR, tailGroup);
+
+        const makePawLeg = (lx, lz) => {
+          const p = new THREE.Group();
+          p.position.set(lx, 0.72, lz);
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.26), lionFurMat);
+          leg.position.y = -0.36;
+          leg.castShadow = true;
+          p.add(leg);
+          root.add(p);
+          return p;
+        };
+        const legFL = makePawLeg(-0.28, -0.62);
+        const legFR = makePawLeg(0.28, -0.62);
+        const legBL = makePawLeg(-0.28, 0.62);
+        const legBR = makePawLeg(0.28, 0.62);
+        scene.add(root);
+        return { root, jawGroup, tailGroup, legFL, legFR, legBL, legBR };
+      }
+
+      const LION_SPAWNS = [
+        { x: -220, z: 740 },
+        { x: -500, z: 620 },
+        { x: 185, z: 775 },
+        { x: -165, z: 1090 },
+        { x: 165, z: 1340 },
+      ];
+      const lions = LION_SPAWNS.map((ls, idx) => {
+        const meshData = buildLionMesh();
+        const h = (idx * 1.45) % (Math.PI * 2);
+        meshData.root.position.set(ls.x, 0.04, ls.z);
+        meshData.root.rotation.y = h;
+        return {
+          ...meshData,
+          x: ls.x,
+          z: ls.z,
+          homeX: ls.x,
+          homeZ: ls.z,
+          heading: h,
+          patrolTarget: { x: ls.x + 22, z: ls.z + 18 },
+          stride: idx * 0.9,
+          hp: 4,
+          maxHp: 4,
+          disabledTimer: 0,
+          aggroTimer: 0,
+          roarCooldown: 0,
+          attackCooldown: 0,
+        };
+      });
+
+      // Hostile Jungle Tribe Warriors guarding the 5 Campfires + Jungle Trail Patrols
       const tribeSkinMat = new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.78 });
       const tribePaintMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 });
       const tribeMaskMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
@@ -7875,12 +8689,11 @@ export function initGame() {
 
       const tribeNpcs = [];
       JUNGLE_CAMPS.forEach((camp, cIdx) => {
-        if (cIdx >= 4) return;
-        const count = 1;
+        const count = 2;
         for (let k = 0; k < count; k++) {
           const ang = (k / count) * Math.PI * 2 + cIdx * 0.6;
-          const sx = camp.x + Math.cos(ang) * 4.5;
-          const sz = camp.z + Math.sin(ang) * 4.5;
+          const sx = camp.x + Math.cos(ang) * 4.8;
+          const sz = camp.z + Math.sin(ang) * 4.8;
           const meshData = buildTribeNpcMesh();
           meshData.root.position.set(sx, 0.04, sz);
           tribeNpcs.push({
@@ -7897,6 +8710,26 @@ export function initGame() {
             throwCooldown: 1.5 + k * 0.8,
           });
         }
+      });
+      [
+        { x: -165, z: 1290 },
+        { x: 145, z: 1450 },
+      ].forEach((patrol, pIdx) => {
+        const meshData = buildTribeNpcMesh();
+        meshData.root.position.set(patrol.x, 0.04, patrol.z);
+        tribeNpcs.push({
+          ...meshData,
+          campX: patrol.x,
+          campZ: patrol.z,
+          x: patrol.x,
+          z: patrol.z,
+          heading: pIdx * 1.7,
+          orbitAng: pIdx * 1.5,
+          stride: pIdx * 0.9,
+          hp: 3,
+          disabledTimer: 0,
+          throwCooldown: 1.8,
+        });
       });
 
       // Upper Space Zone Astronaut Space NPCs (inside upperSpaceLiveGroup for fast ground culling!)
@@ -9364,7 +10197,7 @@ export function initGame() {
         if (v.wreckFireGroup) v.wreckFireGroup.visible = false;
         if (v.type === 'train') {
           v.trackS = v.home.trackS || 160;
-          v.trainSpeed = 17;
+          v.trainSpeed = v.defaultTrainSpeed !== undefined ? v.defaultTrainSpeed : 17;
         }
         v.root.visible = true;
         v.root.position.set(v.x, v.y, v.z);
@@ -9430,21 +10263,32 @@ export function initGame() {
         'motorcycle',
         'bicycle',
         'spacecar',
+        'truck',
       ];
 
-      function findNearestTrackS(px, pz) {
+      function findNearestTrainAndS(px, pz, py = 0) {
+        let bestTrain = mainTrain;
         let bestS = 0;
         let bestD = Infinity;
-        for (let i = 0; i < 96; i++) {
-          const s = (i / 96) * TRACK_PERIMETER;
-          const tp = sampleTrackAt(s);
-          const d = Math.hypot(px - tp.x, pz - tp.z);
-          if (d < bestD) {
-            bestD = d;
-            bestS = s;
+        for (let ti = 0; ti < trainsList.length; ti++) {
+          const tr = trainsList[ti];
+          const spec = tr.trackSpec || EARTH_TRACK_SPEC;
+          const dy = Math.abs(py - spec.y);
+          if (dy > 140) continue;
+          const P = spec.perimeter;
+          const steps = 64;
+          for (let i = 0; i < steps; i++) {
+            const s = (i / steps) * P;
+            const tp = sampleTrackSpecAt(spec, s);
+            const d = Math.hypot(px - tp.x, pz - tp.z) + dy * 1.5;
+            if (d < bestD) {
+              bestD = d;
+              bestS = s;
+              bestTrain = tr;
+            }
           }
         }
-        return bestS;
+        return { train: bestTrain, s: bestS };
       }
 
       function spawnVehicleInFront(type) {
@@ -9452,17 +10296,18 @@ export function initGame() {
         const actor = activeVehicle || footState;
 
         if (type === 'train') {
-          const nearS = findNearestTrackS(actor.x, actor.z);
-          const tp = sampleTrackAt(nearS);
-          resetVehicleEntity(mainTrain);
-          mainTrain.trackS = nearS;
-          mainTrain.trainSpeed = 17;
-          mainTrain.x = tp.x;
-          mainTrain.y = 0.16;
-          mainTrain.z = tp.z;
-          mainTrain.heading = tp.heading;
-          mainTrain.root.position.set(tp.x, 0.16, tp.z);
-          mainTrain.root.rotation.set(0, tp.heading, 0);
+          const { train: targetTrain, s: nearS } = findNearestTrainAndS(actor.x, actor.z, actor.y);
+          const spec = targetTrain.trackSpec || EARTH_TRACK_SPEC;
+          const tp = sampleTrackSpecAt(spec, nearS);
+          resetVehicleEntity(targetTrain);
+          targetTrain.trackS = nearS;
+          targetTrain.trainSpeed = targetTrain.defaultTrainSpeed || 17;
+          targetTrain.x = tp.x;
+          targetTrain.y = spec.y;
+          targetTrain.z = tp.z;
+          targetTrain.heading = tp.heading;
+          targetTrain.root.position.set(tp.x, spec.y, tp.z);
+          targetTrain.root.rotation.set(0, tp.heading, 0);
           playTrainHornSound();
           toggleSpawner(false);
           return;
@@ -9471,8 +10316,8 @@ export function initGame() {
         const fx = -Math.sin(actor.heading);
         const fz = -Math.cos(actor.heading);
         const forwardDist = type === 'fighter' || type === 'airplane' || type === 'rocket' ? 13.5 : 8.5;
-        const sx = THREE.MathUtils.clamp(actor.x + fx * forwardDist, -2850, 2850);
-        const sz = THREE.MathUtils.clamp(actor.z + fz * forwardDist, -2850, 2850);
+        const sx = THREE.MathUtils.clamp(actor.x + fx * forwardDist, -3900, 3900);
+        const sz = THREE.MathUtils.clamp(actor.z + fz * forwardDist, -3900, 3900);
         const g = sampleGroundBridgeRamp(sx, sz, actor.y);
         const spawnHeading = actor.heading + Math.PI / 2;
 
@@ -9559,7 +10404,11 @@ export function initGame() {
               return;
             }
           }
-          if (spawnerOpen && e.code.startsWith('Digit')) {
+          if (spawnerOpen && (e.code.startsWith('Digit') || e.code === 'KeyT')) {
+            if (e.code === 'KeyT') {
+              spawnVehicleInFront('truck');
+              return;
+            }
             const rawDigit = Number(e.code.replace('Digit', ''));
             const idx = rawDigit === 0 ? 9 : rawDigit - 1;
             if (idx >= 0 && idx < SPAWN_KEYS.length) {
@@ -10127,12 +10976,12 @@ export function initGame() {
           onBridge = true;
         }
 
-        // 3. Outer Space Moon Base Top Deck (y = 526.2)
-        if (
-          Math.hypot(x - MOON_BASE.x, z - MOON_BASE.z) <= MOON_BASE.landRadius &&
-          currentY >= MOON_BASE.surfaceY - 8
-        ) {
-          return { surfaceY: MOON_BASE.surfaceY, rampPitch: 0, activeRamp: null, onBridge: false };
+        // 3. Outer Space Planet Bases (Moon, Mars & Titan top plateaus)
+        for (let i = 0; i < SPACE_PLANET_BASES.length; i++) {
+          const pb = SPACE_PLANET_BASES[i];
+          if (Math.hypot(x - pb.x, z - pb.z) <= pb.landRadius && currentY >= pb.surfaceY - 8) {
+            return { surfaceY: pb.surfaceY, rampPitch: 0, activeRamp: null, onBridge: false };
+          }
         }
 
         // 4. Outer Space Orbital Space Station Docking Deck (y = 424.2)
@@ -10242,6 +11091,7 @@ export function initGame() {
           const box = colliders[i];
           if (ey < 200 && box.maxY !== undefined && box.maxY > 200) continue;
           if (ey >= 200 && (box.maxY === undefined || box.maxY < 200)) continue;
+          if (box.minY !== undefined && ey < box.minY - 0.5) continue;
           if (box.maxY !== undefined && ey > box.maxY - 0.25) continue;
           const cx = THREE.MathUtils.clamp(entity.x, box.minX, box.maxX);
           const cz = THREE.MathUtils.clamp(entity.z, box.minZ, box.maxZ);
@@ -10710,6 +11560,13 @@ export function initGame() {
             dino.hp = dino.maxHp;
           }
         }
+        for (let i = 0; i < lions.length; i++) {
+          const lion = lions[i];
+          if (lion.disabledTimer <= 0 && Math.hypot(lion.x - ex, lion.z - ez) < 15 && ey < 12) {
+            lion.disabledTimer = 12.0;
+            lion.hp = lion.maxHp;
+          }
+        }
         for (let i = 0; i < tribeNpcs.length; i++) {
           const npc = tribeNpcs[i];
           if (npc.disabledTimer <= 0 && Math.hypot(npc.x - ex, npc.z - ez) < 15 && ey < 12) {
@@ -10837,10 +11694,10 @@ export function initGame() {
         v.vx = fx * v.airSpeed;
         v.vz = fz * v.airSpeed;
 
-        const maxCeiling = v.spec.isFighter ? 900 : 540;
+        const maxCeiling = v.spec.isFighter ? 940 : 860;
         if (!v.grounded) {
           const liftVy = v.airSpeed * Math.sin(v.pitch);
-          const inSpaceHoverAssist = v.type === 'fighter' && v.y > 410;
+          const inSpaceHoverAssist = (v.type === 'fighter' || v.spec.isPlane) && v.y > 410;
           const stallSink = !inSpaceHoverAssist && v.airSpeed < 16 ? (16 - v.airSpeed) * 0.65 : 0;
           v.vy = THREE.MathUtils.damp(v.vy, liftVy - stallSink, 5.5, dt);
           v.y += v.vy * dt;
@@ -10851,8 +11708,8 @@ export function initGame() {
           }
         }
 
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -2750, 2750);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -2750, 2750);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -3900, 3900);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -3900, 3900);
         resolvePointCollisions(v, v.spec.radius);
 
         const currG = sampleGroundBridgeRamp(v.x, v.z, v.y);
@@ -10932,9 +11789,9 @@ export function initGame() {
           if (!v.grounded) v.vy -= 14 * dt;
         }
 
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -2750, 2750);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -2750, 2750);
-        v.y = Math.min(900, v.y + v.vy * dt);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -3900, 3900);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -3900, 3900);
+        v.y = Math.min(940, v.y + v.vy * dt);
 
         const currG = sampleGroundBridgeRamp(v.x, v.z, v.y);
         if (v.y <= currG.surfaceY) {
@@ -10982,6 +11839,8 @@ export function initGame() {
       }
 
       function updateTrainVehicle(v, isDriving, dt) {
+        const spec = v.trackSpec || EARTH_TRACK_SPEC;
+        const P = spec.perimeter;
         const activeDrive = isDriving && !v.destroyed;
         const throttleInput = activeDrive
           ? (keys['KeyW'] || keys['ArrowUp'] || touchState.gas ? 1 : 0) -
@@ -11001,13 +11860,14 @@ export function initGame() {
             v.trainSpeed = THREE.MathUtils.damp(v.trainSpeed, 0, 0.7, dt);
           }
         } else {
-          v.trainSpeed = THREE.MathUtils.damp(v.trainSpeed, 17.0, 1.2, dt);
+          const cruiseSpd = v.defaultTrainSpeed !== undefined ? v.defaultTrainSpeed : 17.0;
+          v.trainSpeed = THREE.MathUtils.damp(v.trainSpeed, cruiseSpd, 1.2, dt);
         }
 
-        v.trackS = ((v.trackS + v.trainSpeed * dt) % TRACK_PERIMETER + TRACK_PERIMETER) % TRACK_PERIMETER;
-        const tp = sampleTrackAt(v.trackS);
+        v.trackS = ((v.trackS + v.trainSpeed * dt) % P + P) % P;
+        const tp = sampleTrackSpecAt(spec, v.trackS);
         v.x = tp.x;
-        v.y = 0.16;
+        v.y = spec.y;
         v.z = tp.z;
         v.heading = tp.heading;
         v.vx = tp.fx * v.trainSpeed;
@@ -11022,11 +11882,12 @@ export function initGame() {
         if (v.coaches) {
           for (let c = 0; c < v.coaches.length; c++) {
             const coach = v.coaches[c];
-            const cp = sampleTrackAt(v.trackS - coach.distBehind);
+            const cp = sampleTrackSpecAt(spec, v.trackS - coach.distBehind);
             coach.x = cp.x;
             coach.z = cp.z;
             coach.heading = cp.heading;
-            coach.mesh.position.set(cp.x, 0.16, cp.z);
+            coach.mesh.visible = v.root.visible;
+            coach.mesh.position.set(cp.x, spec.y, cp.z);
             coach.mesh.rotation.set(0, cp.heading, 0);
           }
         }
@@ -11105,9 +11966,9 @@ export function initGame() {
           if (!v.grounded) v.vy -= 14 * dt;
         }
 
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -2750, 2750);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -2750, 2750);
-        v.y = Math.min(540, v.y + v.vy * dt);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -3900, 3900);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -3900, 3900);
+        v.y = Math.min(840, v.y + v.vy * dt);
         resolvePointCollisions(v, v.spec.radius);
 
         const currG = sampleGroundBridgeRamp(v.x, v.z, v.y);
@@ -11211,8 +12072,8 @@ export function initGame() {
         v.vz = nfz * forwardVel + nrz * lateralVel;
 
         const prevGround = sampleGroundBridgeRamp(v.x, v.z, v.y);
-        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -2680, 2680);
-        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -2680, 2680);
+        v.x = THREE.MathUtils.clamp(v.x + v.vx * dt, -3900, 3900);
+        v.z = THREE.MathUtils.clamp(v.z + v.vz * dt, -3900, 3900);
 
         if (prevGround.onBridge) {
           if (v.x >= SEA_BRIDGE.startX && v.x <= SEA_BRIDGE.endX && Math.abs(v.z - SEA_BRIDGE.z) <= SEA_BRIDGE.halfW + 1) {
@@ -11390,11 +12251,15 @@ export function initGame() {
           const isDriving = activeVehicle === v;
           if (v.riderGroup) v.riderGroup.visible = isDriving && !v.destroyed;
 
-          if (!isDriving && !v.destroyed && !v.spec.isTrain) {
+          if (!isDriving && !v.destroyed) {
             const vdx = v.x - pActor.x;
             const vdz = v.z - pActor.z;
             if (Math.abs(v.y - pActor.y) > 280 || vdx * vdx + vdz * vdz > vehCullSq) {
               v.root.visible = false;
+              if (v.spec.isTrain) {
+                if (v.coaches) v.coaches.forEach((c) => (c.mesh.visible = false));
+                updateTrainVehicle(v, false, dt);
+              }
               continue;
             }
           }
@@ -11565,15 +12430,18 @@ export function initGame() {
           }
         }
 
-        footState.x = THREE.MathUtils.clamp(footState.x, -2680, 2680);
-        footState.z = THREE.MathUtils.clamp(footState.z, -2680, 2680);
+        footState.x = THREE.MathUtils.clamp(footState.x, -3900, 3900);
+        footState.z = THREE.MathUtils.clamp(footState.z, -3900, 3900);
         resolvePointCollisions(footState, 0.55);
 
         let groundY = sampleGroundBridgeRamp(footState.x, footState.z, footState.y).surfaceY;
 
-        // Rideable Train Flatbed Cargo Car Carry Logic
-        if (mainTrain && mainTrain.coaches) {
-          const flat = mainTrain.coaches[1];
+        // Rideable Train Flatbed Cargo Car Carry Logic (Earth & All Space Planet Trains)
+        for (let ti = 0; ti < trainsList.length; ti++) {
+          const tr = trainsList[ti];
+          if (!tr || !tr.coaches || !tr.trackSpec) continue;
+          if (Math.abs(footState.y - tr.trackSpec.y) > 4.2) continue;
+          const flat = tr.coaches[1];
           if (flat && flat.x !== undefined) {
             const dx = footState.x - flat.x;
             const dz = footState.z - flat.z;
@@ -11581,10 +12449,11 @@ export function initGame() {
             const localX = dx * Math.cos(ch) - dz * Math.sin(ch);
             const localZ = dx * Math.sin(ch) + dz * Math.cos(ch);
             if (Math.abs(localX) <= 1.75 && Math.abs(localZ) <= 4.55) {
-              groundY = Math.max(groundY, 1.56);
-              const tp = sampleTrackAt(mainTrain.trackS - flat.distBehind);
-              footState.x += tp.fx * mainTrain.trainSpeed * dt;
-              footState.z += tp.fz * mainTrain.trainSpeed * dt;
+              groundY = Math.max(groundY, tr.trackSpec.y + 1.4);
+              const tp = sampleTrackSpecAt(tr.trackSpec, tr.trackS - flat.distBehind);
+              footState.x += tp.fx * tr.trainSpeed * dt;
+              footState.z += tp.fz * tr.trainSpeed * dt;
+              break;
             }
           }
         }
@@ -11750,7 +12619,8 @@ export function initGame() {
               const isHeavy =
                 activeVehicle.type === 'tank' ||
                 activeVehicle.type === 'bus' ||
-                activeVehicle.type === 'armytruck';
+                activeVehicle.type === 'armytruck' ||
+                activeVehicle.type === 'truck';
               if (isHeavy) {
                 tc.x -= nx * overlap * 1.1;
                 tc.z -= nz * overlap * 1.1;
@@ -12387,7 +13257,7 @@ export function initGame() {
           } else if (Math.hypot(tx - dino.x, tz - dino.z) < 4) {
             const ang = elapsed * 0.7 + i * 2.1;
             dino.patrolTarget.x = THREE.MathUtils.clamp(dino.homeX + Math.cos(ang) * 44, -850, 850);
-            dino.patrolTarget.z = THREE.MathUtils.clamp(dino.homeZ + Math.sin(ang) * 38, 430, 1280);
+            dino.patrolTarget.z = THREE.MathUtils.clamp(dino.homeZ + Math.sin(ang) * 38, 430, 1580);
             tx = dino.patrolTarget.x;
             tz = dino.patrolTarget.z;
           }
@@ -12421,7 +13291,10 @@ export function initGame() {
           if (playerPos.y < 8 && distP < (activeVehicle ? activeVehicle.spec.radius + 2.4 : 2.5)) {
             if (
               activeVehicle &&
-              (activeVehicle.type === 'tank' || activeVehicle.type === 'bus' || activeVehicle.type === 'armytruck') &&
+              (activeVehicle.type === 'tank' ||
+                activeVehicle.type === 'bus' ||
+                activeVehicle.type === 'armytruck' ||
+                activeVehicle.type === 'truck') &&
               Math.hypot(activeVehicle.vx, activeVehicle.vz) > 8
             ) {
               dino.disabledTimer = 12;
@@ -12445,6 +13318,105 @@ export function initGame() {
 
           dino.root.position.set(dino.x, 0.04, dino.z);
           dino.root.rotation.y = dino.heading;
+        }
+
+        // 2B. Roaming Animated 3D Jungle Lions (Roar, Stalk, Pounce & Heavy Ramming)
+        for (let i = 0; i < lions.length; i++) {
+          const lion = lions[i];
+          const dxP = playerPos.x - lion.x;
+          const dzP = playerPos.z - lion.z;
+          const distSqP = dxP * dxP + dzP * dzP;
+
+          if (!groundActive || distSqP > activeRangeSq) {
+            lion.root.visible = false;
+            continue;
+          }
+          if (lion.disabledTimer > 0) {
+            lion.disabledTimer -= dt;
+            lion.root.visible = true;
+            lion.root.rotation.z = Math.PI * 0.48;
+            continue;
+          }
+          lion.root.visible = true;
+          lion.root.rotation.z = 0;
+          lion.roarCooldown = Math.max(0, lion.roarCooldown - dt);
+          lion.attackCooldown = Math.max(0, lion.attackCooldown - dt);
+          lion.aggroTimer = Math.max(0, lion.aggroTimer - dt);
+
+          const distP = Math.sqrt(distSqP);
+          const chasing = playerPos.y < 12 && (distP < 58 || (lion.aggroTimer > 0 && distP < 82));
+          if (chasing && lion.roarCooldown <= 0) {
+            lion.roarCooldown = 4.6;
+            if (distP < 54) playDinoRoarSound();
+          }
+
+          let tx = lion.patrolTarget.x;
+          let tz = lion.patrolTarget.z;
+          if (chasing) {
+            tx = playerPos.x;
+            tz = playerPos.z;
+          } else if (Math.hypot(tx - lion.x, tz - lion.z) < 4) {
+            const ang = elapsed * 0.8 + i * 1.9;
+            lion.patrolTarget.x = THREE.MathUtils.clamp(lion.homeX + Math.cos(ang) * 38, -1200, 420);
+            lion.patrolTarget.z = THREE.MathUtils.clamp(lion.homeZ + Math.sin(ang) * 34, 430, 1750);
+            tx = lion.patrolTarget.x;
+            tz = lion.patrolTarget.z;
+          }
+
+          const desiredH = Math.atan2(-(tx - lion.x), -(tz - lion.z));
+          let hDiff = desiredH - lion.heading;
+          while (hDiff > Math.PI) hDiff -= Math.PI * 2;
+          while (hDiff < -Math.PI) hDiff += Math.PI * 2;
+          lion.heading += THREE.MathUtils.clamp(hDiff * 4.2 * dt, -3.0 * dt, 3.0 * dt);
+
+          const moveSpd = chasing ? 13.8 : 4.2;
+          if (!chasing || distP > (activeVehicle ? activeVehicle.spec.radius + 1.6 : 1.7)) {
+            lion.x += -Math.sin(lion.heading) * moveSpd * dt;
+            lion.z += -Math.cos(lion.heading) * moveSpd * dt;
+            if (Math.abs(lion.z - 835) < 20 && Math.abs(lion.x - 40) > 10) {
+              lion.z = lion.z < 835 ? 814 : 856;
+            }
+          }
+
+          lion.stride += moveSpd * dt * 1.15;
+          const sw = Math.sin(lion.stride) * 0.62;
+          lion.legFL.rotation.x = sw;
+          lion.legFR.rotation.x = -sw;
+          lion.legBL.rotation.x = -sw;
+          lion.legBR.rotation.x = sw;
+          lion.tailGroup.rotation.y = Math.sin(lion.stride * 0.7) * 0.32;
+          lion.jawGroup.rotation.x = chasing ? 0.18 + Math.abs(Math.sin(elapsed * 9.5)) * 0.34 : 0.04;
+
+          if (playerPos.y < 6 && distP < (activeVehicle ? activeVehicle.spec.radius + 1.9 : 2.1)) {
+            if (
+              activeVehicle &&
+              (activeVehicle.type === 'tank' ||
+                activeVehicle.type === 'bus' ||
+                activeVehicle.type === 'armytruck' ||
+                activeVehicle.type === 'truck') &&
+              Math.hypot(activeVehicle.vx, activeVehicle.vz) > 7.5
+            ) {
+              lion.disabledTimer = 12;
+              lion.hp = lion.maxHp;
+              playDinoRoarSound();
+            } else if (lion.attackCooldown <= 0) {
+              lion.attackCooldown = 1.15;
+              const nx = dxP / (distP || 1);
+              const nz = dzP / (distP || 1);
+              if (activeVehicle) {
+                activeVehicle.vx += nx * 8.5;
+                activeVehicle.vz += nz * 8.5;
+              } else {
+                footState.x += nx * 2.0;
+                footState.z += nz * 2.0;
+              }
+              playDinoRoarSound();
+              spawnParticle(playerPos.x, playerPos.y + 1.0, playerPos.z, 0, 2.8, 0, 0xf59e0b, 0.3, 0.35, 1.0);
+            }
+          }
+
+          lion.root.position.set(lion.x, 0.04, lion.z);
+          lion.root.rotation.y = lion.heading;
         }
 
         // 3. Hostile Jungle Tribe Warriors around Campfires (Patrol + Flaming Spear Throw)
@@ -12805,6 +13777,22 @@ export function initGame() {
                   }
                   playDinoRoarSound();
                   break;
+                }
+              }
+              if (!hit) {
+                for (let l = 0; l < lions.length; l++) {
+                  const lion = lions[l];
+                  if (lion.disabledTimer <= 0 && Math.hypot(bx - lion.x, bz - lion.z) < hitRadius + 0.9) {
+                    hit = true;
+                    lion.hp -= isExplosive || b.isSniper ? 4 : 1;
+                    lion.aggroTimer = 14;
+                    if (lion.hp <= 0) {
+                      lion.disabledTimer = 12;
+                      lion.hp = lion.maxHp;
+                    }
+                    playDinoRoarSound();
+                    break;
+                  }
                 }
               }
               if (!hit) {
@@ -13169,6 +14157,13 @@ export function initGame() {
           ctx.lineWidth = 1;
           ctx.fillRect(-3.2, -5.2, 6.4, 10.4);
           ctx.strokeRect(-3.2, -5.2, 6.4, 10.4);
+        } else if (type === 'truck') {
+          // Heavy Orange Cargo Truck Icon
+          ctx.fillStyle = '#f97316';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1;
+          ctx.fillRect(-3.4, -5.5, 6.8, 11.0);
+          ctx.strokeRect(-3.4, -5.5, 6.8, 11.0);
         } else if (type === 'bicycle') {
           // Bright Yellow Twin-Wheel Bicycle Icon
           ctx.strokeStyle = '#fde047';
@@ -13277,7 +14272,7 @@ export function initGame() {
           ctx.arc(toMapX(HARBOR_ISLAND.x), toMapY(HARBOR_ISLAND.z), 165 * scale, 0, Math.PI * 2);
           ctx.fill();
 
-          // Dense Jungle Biome floor & Jungle River
+          // Dense Jungle Biome floor, Jungle River & Safari Dirt Trails
           ctx.fillStyle = '#12381c';
           ctx.fillRect(
             toMapX(JUNGLE_BOUNDS.minX),
@@ -13287,8 +14282,21 @@ export function initGame() {
           );
           ctx.fillStyle = '#0e7490';
           ctx.fillRect(toMapX(-710), toMapY(817), 1220 * scale, 36 * scale);
+          ctx.fillStyle = '#5b4228';
+          ctx.fillRect(toMapX(-386), toMapY(574), 432 * scale, 11 * scale);
+          ctx.fillRect(toMapX(-386), toMapY(1234), 432 * scale, 11 * scale);
+          ctx.fillRect(toMapX(-386), toMapY(574), 11 * scale, 672 * scale);
           ctx.fillStyle = '#94a3b8';
           ctx.fillRect(toMapX(-159), toMapY(676), 28 * scale, 28 * scale);
+
+          // New Horizon City Ground Slab & Avenues (North Metropolis)
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(
+            toMapX(NEW_HORIZON_BOUNDS.minX),
+            toMapY(NEW_HORIZON_BOUNDS.minZ),
+            (NEW_HORIZON_BOUNDS.maxX - NEW_HORIZON_BOUNDS.minX) * scale,
+            (NEW_HORIZON_BOUNDS.maxZ - NEW_HORIZON_BOUNDS.minZ) * scale
+          );
 
           // Ravi Canal River & Ellahabad City Ground
           ctx.fillStyle = '#5c4a35';
@@ -13306,10 +14314,11 @@ export function initGame() {
             (RAVI_RIVER.maxZ - RAVI_RIVER.minZ) * scale
           );
 
-          // Building blocks
+          // Building blocks (Earth ground colliders only)
           ctx.fillStyle = '#2b3445';
           for (let i = 0; i < colliders.length; i++) {
             const b = colliders[i];
+            if (b.maxY !== undefined && b.maxY > 200) continue;
             const x = toMapX(b.minX);
             const y = toMapY(b.minZ);
             const w = (b.maxX - b.minX) * scale;
@@ -13319,29 +14328,41 @@ export function initGame() {
             }
           }
 
-          // 6x6 Downtown Avenue Grid + District Connectors + Outer Highways
+          // 6x6 Downtown Avenue Grid + District Connectors + Extended Highways
           ctx.fillStyle = '#475569';
           const roadPx = roadWidth * scale;
           roadCenters.forEach((rc) => {
             ctx.fillRect(toMapX(rc) - roadPx * 0.5, toMapY(-207), roadPx, 414 * scale);
             ctx.fillRect(toMapX(-207), toMapY(rc) - roadPx * 0.5, 414 * scale, roadPx);
           });
-          // Airport, Space Center, Helipad, Military, Desert, Alpine, Sea Bridge & Jungle Connectors
+          // Airport, Space Center, Helipad, Military, Desert, Alpine, Sea Bridge & Extended Jungle Highway
           ctx.fillRect(toMapX(207), toMapY(80) - roadPx * 0.5, 108 * scale, roadPx);
           ctx.fillRect(toMapX(200) - roadPx * 0.5, toMapY(-305), roadPx, 98 * scale);
           ctx.fillRect(toMapX(40) - roadPx * 0.5, toMapY(-296), roadPx, 89 * scale);
           ctx.fillRect(toMapX(-301), toMapY(-40) - roadPx * 0.5, 94 * scale, roadPx);
-          ctx.fillRect(toMapX(40) - roadPx * 0.5, toMapY(207), roadPx, 333 * scale);
-          // West Desert Highway & Desert Airstrip
-          ctx.fillRect(toMapX(-2200), toMapY(-40) - roadPx * 0.5, 1730 * scale, roadPx);
+          ctx.fillRect(toMapX(40) - roadPx * 0.5, toMapY(207), roadPx, 2073 * scale);
+          // Extended West Desert Highway & Desert Airstrip
+          ctx.fillRect(toMapX(-3250), toMapY(-40) - roadPx * 0.5, 2780 * scale, roadPx);
           ctx.fillStyle = '#1e293b';
           ctx.fillRect(toMapX(-1550), toMapY(-291), 260 * scale, 22 * scale);
-          // North Alpine Highway & Summit Pad
+          // Extended North Alpine -> New Horizon Express Highway & Summit Pad
           ctx.fillStyle = '#475569';
-          ctx.fillRect(toMapX(40) - roadPx * 0.5, toMapY(-2150), roadPx, 1815 * scale);
+          ctx.fillRect(toMapX(40) - roadPx * 0.5, toMapY(-2620), roadPx, 2285 * scale);
           ctx.beginPath();
           ctx.arc(toMapX(40), toMapY(-1680), Math.max(3.5, 25 * scale), 0, Math.PI * 2);
           ctx.fill();
+          // New Horizon City 5x5 Avenues & Helipad
+          nhRoadXs.forEach((rx) => {
+            ctx.fillRect(toMapX(rx) - roadPx * 0.5, toMapY(-3247), roadPx, 614 * scale);
+          });
+          nhRoadZs.forEach((rz) => {
+            ctx.fillRect(toMapX(-267), toMapY(rz) - roadPx * 0.5, 614 * scale, roadPx);
+          });
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(toMapX(280), toMapY(-2700), Math.max(3.5, 16 * scale), 0, Math.PI * 2);
+          ctx.fill();
+
           // East Sea Causeway Bridge
           ctx.fillStyle = '#64748b';
           ctx.fillRect(
@@ -13482,7 +14503,7 @@ export function initGame() {
             BRIDGE.halfW * 2 * scale
           );
 
-          // Tribe Campfire Blips & Active Dinosaurs
+          // Tribe Campfire Blips, Dinosaurs & Roaring Lions
           ctx.fillStyle = '#f97316';
           for (let i = 0; i < JUNGLE_CAMPS.length; i++) {
             ctx.beginPath();
@@ -13495,6 +14516,14 @@ export function initGame() {
             ctx.fillStyle = dn.isPredator ? '#ef4444' : '#84cc16';
             ctx.beginPath();
             ctx.arc(toMapX(dn.x), toMapY(dn.z), 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#f59e0b';
+          for (let i = 0; i < lions.length; i++) {
+            const ln = lions[i];
+            if (ln.disabledTimer > 0) continue;
+            ctx.beginPath();
+            ctx.arc(toMapX(ln.x), toMapY(ln.z), 2.6, 0, Math.PI * 2);
             ctx.fill();
           }
         } else {
@@ -13543,17 +14572,42 @@ export function initGame() {
           }
         }
 
-        // Outer Space Landmarks (Moon Base & Orbital Station) when ascending / in orbit
+        // Outer Space Planets (Moon, Mars, Titan) & Orbital Station when ascending / in orbit
         if (actor.y > 130) {
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.fillStyle = '#475569';
-          ctx.lineWidth = 1.5;
-          const mx = toMapX(MOON_BASE.x);
-          const my = toMapY(MOON_BASE.z);
-          ctx.beginPath();
-          ctx.arc(mx, my, Math.max(5, MOON_BASE.landRadius * scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          const planetColors = {
+            moon: { fill: '#475569', stroke: '#cbd5e1', label: 'Moon' },
+            mars: { fill: '#7c2d12', stroke: '#f97316', label: 'Mars' },
+            titan: { fill: '#78350f', stroke: '#facc15', label: 'Titan' },
+          };
+          SPACE_PLANET_BASES.forEach((pb) => {
+            const pc = planetColors[pb.id] || planetColors.moon;
+            const px = toMapX(pb.x);
+            const py = toMapY(pb.z);
+            const pDist = Math.hypot(px - r, py - r);
+            ctx.strokeStyle = pc.stroke;
+            ctx.fillStyle = pc.fill;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(6, pb.landRadius * scale), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            if (pDist <= r - 8) {
+              // Runway strip & railway loop indicator
+              ctx.fillStyle = '#1e293b';
+              ctx.fillRect(toMapX(pb.x - 66), toMapY(pb.z - 31), 132 * scale, 18 * scale);
+              ctx.strokeStyle = pc.stroke;
+              ctx.lineWidth = 1.0;
+              ctx.strokeRect(toMapX(pb.x - 86), toMapY(pb.z - 72), 172 * scale, 144 * scale);
+            } else {
+              const pAng = Math.atan2(py - r, px - r);
+              const rimX = r + Math.cos(pAng) * (r - 9);
+              const rimY = r + Math.sin(pAng) * (r - 9);
+              ctx.fillStyle = pc.stroke;
+              ctx.beginPath();
+              ctx.arc(rimX, rimY, 4.0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
 
           ctx.strokeStyle = '#38bdf8';
           ctx.fillStyle = '#1e293b';
@@ -13584,10 +14638,12 @@ export function initGame() {
           }
         }
 
-        // Train Coaches along the Railway Track
-        if (!inSpace && mainTrain && mainTrain.coaches) {
-          for (let c = 0; c < mainTrain.coaches.length; c++) {
-            const coach = mainTrain.coaches[c];
+        // Train Coaches along Earth & Space Planet Railway Tracks
+        for (let ti = 0; ti < trainsList.length; ti++) {
+          const tr = trainsList[ti];
+          if (!tr || !tr.coaches || Math.abs((tr.trackSpec ? tr.trackSpec.y : 0) - actor.y) > 170) continue;
+          for (let c = 0; c < tr.coaches.length; c++) {
+            const coach = tr.coaches[c];
             ctx.fillStyle = coach.isFlatbed ? '#f59e0b' : '#cbd5e1';
             ctx.beginPath();
             ctx.arc(toMapX(coach.x), toMapY(coach.z), 2.6, 0, Math.PI * 2);
@@ -13595,10 +14651,11 @@ export function initGame() {
           }
         }
 
-        // Vehicle Icons (Fighter Jet, Space Rocket, Train, Airliner, Airplane, Helicopter, Tank, Bicycle...)
+        // Vehicle Icons (Fighter Jet, Space Rocket, Train, Airliner, Airplane, Helicopter, Tank, Heavy Truck...)
         for (let i = 0; i < vehicles.length; i++) {
           const v = vehicles[i];
           if (v === activeVehicle) continue;
+          if (Math.abs(v.y - actor.y) > 190) continue;
           const vx = toMapX(v.x);
           const vy = toMapY(v.z);
           const distFromCenter = Math.hypot(vx - r, vy - r);
@@ -13614,7 +14671,7 @@ export function initGame() {
             v.type === 'helicopter' ||
             v.type === 'tank'
           ) {
-            // Clamp key aircraft, train, rocket & armor indicators to the radar rim so player can locate them across the 4x map!
+            // Clamp key aircraft, train, rocket & armor indicators to the radar rim so player can locate them!
             const ang = Math.atan2(vy - r, vx - r);
             const rimR = r - 9;
             drawVehicleMinimapIcon(
@@ -13691,39 +14748,44 @@ export function initGame() {
               }
             }
           }
-          // Ellahabad City Label (on-map when in radar range, or rim directional badge when distant)
-          const elX = toMapX(960);
-          const elY = toMapY(520);
-          const elDist = Math.hypot(elX - r, elY - r);
-          ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          if (elDist <= r - 12) {
-            ctx.fillStyle = 'rgba(6, 78, 59, 0.86)';
-            ctx.fillRect(elX - 28, elY - 19, 56, 14);
-            ctx.strokeStyle = '#facc15';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(elX - 28, elY - 19, 56, 14);
-            ctx.fillStyle = '#fef08a';
-            ctx.fillText('Ellahabad', elX, elY - 12);
-          } else {
-            const eAng = Math.atan2(elY - r, elX - r);
-            const dotX = r + Math.cos(eAng) * (r - 8);
-            const dotY = r + Math.sin(eAng) * (r - 8);
-            ctx.fillStyle = '#10b981';
-            ctx.beginPath();
-            ctx.arc(dotX, dotY, 4.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-            const lblX = THREE.MathUtils.clamp(r + Math.cos(eAng) * (r - 27), 32, size - 32);
-            const lblY = THREE.MathUtils.clamp(r + Math.sin(eAng) * (r - 22), 14, size - 14);
-            ctx.fillStyle = 'rgba(6, 78, 59, 0.85)';
-            ctx.fillRect(lblX - 26, lblY - 7, 52, 14);
-            ctx.fillStyle = '#fef08a';
-            ctx.fillText('Ellahabad', lblX, lblY);
-          }
+          // City Labels (Ellahabad & New Horizon — on-map or directional rim badge)
+          [
+            { label: 'Ellahabad', x: 960, z: 520, bg: 'rgba(6, 78, 59, 0.86)', border: '#facc15', text: '#fef08a', dot: '#10b981', w: 56 },
+            { label: 'New Horizon', x: 40, z: -2940, bg: 'rgba(15, 23, 42, 0.88)', border: '#38bdf8', text: '#bae6fd', dot: '#0ea5e9', w: 68 },
+          ].forEach((city) => {
+            const cx = toMapX(city.x);
+            const cy = toMapY(city.z);
+            const cDist = Math.hypot(cx - r, cy - r);
+            ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (cDist <= r - 12) {
+              ctx.fillStyle = city.bg;
+              ctx.fillRect(cx - city.w * 0.5, cy - 19, city.w, 14);
+              ctx.strokeStyle = city.border;
+              ctx.lineWidth = 1;
+              ctx.strokeRect(cx - city.w * 0.5, cy - 19, city.w, 14);
+              ctx.fillStyle = city.text;
+              ctx.fillText(city.label, cx, cy - 12);
+            } else {
+              const eAng = Math.atan2(cy - r, cx - r);
+              const dotX = r + Math.cos(eAng) * (r - 8);
+              const dotY = r + Math.sin(eAng) * (r - 8);
+              ctx.fillStyle = city.dot;
+              ctx.beginPath();
+              ctx.arc(dotX, dotY, 4.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = city.text;
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+              const lblX = THREE.MathUtils.clamp(r + Math.cos(eAng) * (r - 27), city.w * 0.5 + 2, size - city.w * 0.5 - 2);
+              const lblY = THREE.MathUtils.clamp(r + Math.sin(eAng) * (r - 22), 14, size - 14);
+              ctx.fillStyle = city.bg;
+              ctx.fillRect(lblX - city.w * 0.5, lblY - 7, city.w, 14);
+              ctx.fillStyle = city.text;
+              ctx.fillText(city.label, lblX, lblY);
+            }
+          });
         }
 
         // Player Center Directional Arrow
@@ -13800,12 +14862,29 @@ export function initGame() {
         skyDome.position.copy(camera.position);
         skyDome.scale.setScalar(camera.far * 0.75);
 
+        const inJungleZone =
+          pActor.x >= JUNGLE_BOUNDS.minX &&
+          pActor.x <= JUNGLE_BOUNDS.maxX &&
+          pActor.z >= JUNGLE_BOUNDS.minZ &&
+          pActor.z <= JUNGLE_BOUNDS.maxZ;
+        const jungleBorderEdge = inJungleZone
+          ? Math.min(
+              pActor.x - JUNGLE_BOUNDS.minX,
+              JUNGLE_BOUNDS.maxX - pActor.x,
+              pActor.z - JUNGLE_BOUNDS.minZ,
+              JUNGLE_BOUNDS.maxZ - pActor.z
+            )
+          : 0;
+        const jungleMix = THREE.MathUtils.clamp(jungleBorderEdge / 65, 0, 1) * (1 - spaceMix);
+
         skyMat.uniforms.topColor.value.copy(DAY_TOP).lerp(SPACE_TOP, spaceMix);
         skyMat.uniforms.midColor.value.copy(DAY_MID).lerp(SPACE_MID, spaceMix);
         skyMat.uniforms.horizonColor.value.copy(DAY_HORIZ).lerp(SPACE_HORIZ, spaceMix);
-        scene.background.copy(DAY_BG).lerp(SPACE_BG, spaceMix);
-        scene.fog.color.copy(DAY_FOG).lerp(SPACE_BG, spaceMix);
-        scene.fog.density = THREE.MathUtils.lerp(qualityConfig.fogDensityGround, 0.00004, spaceMix);
+        scene.background.copy(DAY_BG).lerp(JUNGLE_FOG, jungleMix * 0.55).lerp(SPACE_BG, spaceMix);
+        scene.fog.color.copy(DAY_FOG).lerp(JUNGLE_FOG, jungleMix).lerp(SPACE_BG, spaceMix);
+        const jungleFogTarget = graphicsQuality === 'low' ? 0.0068 : 0.0046;
+        const groundFogDensity = THREE.MathUtils.lerp(qualityConfig.fogDensityGround, jungleFogTarget, jungleMix);
+        scene.fog.density = THREE.MathUtils.lerp(groundFogDensity, 0.00004, spaceMix);
         hemiLight.intensity = THREE.MathUtils.lerp(qualityConfig.hemiGround, 0.58, spaceMix);
         starMat.opacity = spaceMix;
         cloudInst.visible = spaceMix < 0.98;
@@ -13852,7 +14931,7 @@ export function initGame() {
               baseFreq = 32;
               freqSpan = 26;
               vol = 0.035 + (v.rotorSpeed / 34) * 0.04;
-            } else if (v.type === 'tank' || v.type === 'bus' || v.type === 'armytruck') {
+            } else if (v.type === 'tank' || v.type === 'bus' || v.type === 'armytruck' || v.type === 'truck') {
               baseFreq = 38;
               freqSpan = 65;
             } else if (v.type === 'motorcycle') {
