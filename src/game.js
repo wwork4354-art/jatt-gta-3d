@@ -1202,6 +1202,97 @@ export function initGame() {
         return canvasToTexture(c);
       }
 
+      function makePakBrickTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#c8b8a2'; // Pale lime mortar
+        ctx.fillRect(0, 0, 256, 256);
+        const rows = 16;
+        const cols = 8;
+        const rowH = 256 / rows;
+        const colW = 256 / cols;
+        const shades = ['#9e3f2b', '#ad4831', '#8e3725', '#b6543a', '#a3442e'];
+        for (let r = 0; r < rows; r++) {
+          const offset = r % 2 === 1 ? colW * 0.5 : 0;
+          for (let col = -1; col <= cols; col++) {
+            const x = col * colW + offset + 1.5;
+            const y = r * rowH + 1.5;
+            ctx.fillStyle = shades[(r * 7 + col * 3 + 10) % shades.length];
+            ctx.fillRect(x, y, colW - 3, rowH - 3);
+          }
+        }
+        return canvasToTexture(c, { repeat: true });
+      }
+
+      function makeEllahabadGroundTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#b99d74';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 3200; i++) {
+          const x = (i * 89) % 256;
+          const y = (i * 151) % 256;
+          ctx.fillStyle =
+            i % 4 === 0 ? '#a98c63' : i % 4 === 1 ? '#c6ab83' : i % 4 === 2 ? '#9a7e58' : '#b2956d';
+          ctx.fillRect(x, y, 2 + (i % 3), 2 + ((i >> 1) % 2));
+        }
+        return canvasToTexture(c, { repeat: true });
+      }
+
+      function makeGaliBrickTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#8d7a65';
+        ctx.fillRect(0, 0, 256, 256);
+        const pw = 32;
+        const ph = 16;
+        const shades = ['#a5523b', '#944732', '#b35f46', '#9d513a'];
+        for (let r = 0; r < 16; r++) {
+          const off = (r % 2) * (pw * 0.5);
+          for (let col = -1; col <= 8; col++) {
+            ctx.fillStyle = shades[(r * 5 + col * 3 + 16) % shades.length];
+            ctx.fillRect(col * pw + off + 1, r * ph + 1, pw - 2, ph - 2);
+          }
+        }
+        return canvasToTexture(c, { repeat: true });
+      }
+
+      function makeUrduEnglishSignTexture(urduText, engText, bgHex, borderHex, textHex = '#ffffff') {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 160;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, 512, 160);
+        ctx.strokeStyle = borderHex;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, 496, 144);
+        ctx.fillStyle = borderHex;
+        ctx.fillRect(14, 14, 484, 6);
+        ctx.fillRect(14, 140, 484, 6);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 40px "Noto Nastaliq Urdu", "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.fillText(urduText, 256, 58);
+
+        ctx.fillStyle = textHex;
+        ctx.font = 'bold 26px Oxanium, "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(engText, 256, 114);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAnisotropy;
+        return tex;
+      }
+
       // =========================================================================
       // 4. Massive 4x Open-World Map: Downtown Skyline, Twin-Runway Airport,
       //    Fortified Military Base, Space Center Launchpad & Railway Loop
@@ -2802,7 +2893,10 @@ export function initGame() {
         if (Math.abs(z - 80) < 22 && x > 200 && x < 1850) return true; // Airport + Sea Bridge Highway
         if (Math.abs(z + 40) < 20 && x < -450 && x > -2300) return true; // West Desert Highway
         if (Math.abs(x - 40) < 22 && z > 200 && z < 1650) return true; // South Jungle Highway
-        if (z > 350 && Math.abs(x) < 1550) return true; // Massive Dense Jungle Biome
+        if (Math.abs(z - 520) < 24 && x > 30 && x < 720) return true; // Ellahabad Link Highway & Bridge
+        if (x > 475 && x < 660 && z > 350 && z < 1120) return true; // Ravi Canal River
+        if (x > 650 && x < 1280 && z > 370 && z < 995) return true; // Ellahabad City
+        if (z > 350 && x > -1550 && x < 515) return true; // Massive Dense Jungle Biome
         if (x < -540 && z > -980 && z < 360) return true; // West Red-Rock Desert Canyon
         if (z < -560 && Math.abs(x) < 1500) return true; // North Alpine Snow Peaks
         if (x > 560 && z > -860 && z < 360) return true; // East Coastal Ocean Bay & Harbor Island
@@ -2902,10 +2996,10 @@ export function initGame() {
 
       // -----------------------------------------------------------------------
       // 4G. Massive South Jungle Expedition Highway & Dense Jungle Biome
-      //     (X = -1500..+1500, Z = 380..2350) with River, Temple, 680 Instanced
+      //     (X = -1500..+500, Z = 380..2350) with River, Temple, Instanced
       //     Tropical Trees, 5 Animated Campfires & Tribe Huts
       // -----------------------------------------------------------------------
-      const JUNGLE_BOUNDS = { minX: -1500, maxX: 1500, minZ: 380, maxZ: 2350 };
+      const JUNGLE_BOUNDS = { minX: -1500, maxX: 500, minZ: 380, maxZ: 2350 };
       const jungleGroup = new THREE.Group();
       worldGroup.add(jungleGroup);
 
@@ -2953,21 +3047,21 @@ export function initGame() {
         map: makeJungleFloorTexture(),
         roughness: 0.96,
       });
-      const jungleFloor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 1970), jungleFloorMat);
+      const jungleFloor = new THREE.Mesh(new THREE.PlaneGeometry(2000, 1970), jungleFloorMat);
       jungleFloor.rotation.x = -Math.PI / 2;
-      jungleFloor.position.set(0, 0.025, 1365);
+      jungleFloor.position.set(-500, 0.025, 1365);
       jungleFloor.receiveShadow = true;
       jungleGroup.add(jungleFloor);
 
-      // Jungle River cutting East-West at Z = 835 + Timber Bridge at X = 40
+      // Jungle River cutting East-West at Z = 835 + Timber Bridge at X = 40 (feeds Ravi Canal)
       const riverMat = new THREE.MeshStandardMaterial({
         color: 0x0e7490,
         roughness: 0.18,
         metalness: 0.35,
       });
-      const jungleRiver = new THREE.Mesh(new THREE.PlaneGeometry(1420, 36), riverMat);
+      const jungleRiver = new THREE.Mesh(new THREE.PlaneGeometry(1220, 36), riverMat);
       jungleRiver.rotation.x = -Math.PI / 2;
-      jungleRiver.position.set(0, 0.032, 835);
+      jungleRiver.position.set(-100, 0.032, 835);
       jungleGroup.add(jungleRiver);
 
       const riverBridgeDeck = new THREE.Mesh(
@@ -3098,11 +3192,12 @@ export function initGame() {
         return jSeed / 4294967296;
       };
       let attempts = 0;
-      while (jTreePositions.length < 272 && attempts < 1400) {
+      while (jTreePositions.length < 220 && attempts < 1400) {
         attempts++;
-        const tx = -1420 + nextJHash() * 2840;
+        const tx = -1420 + nextJHash() * 1885;
         const tz = 394 + nextJHash() * 1900;
         if (Math.abs(tx - 40) < 16 && tz < 1580) continue; // Keep jungle highway clear
+        if (Math.abs(tz - 520) < 22 && tx > 20) continue; // Keep Ellahabad link highway clear
         if (Math.abs(tz - 835) < 23) continue; // Keep jungle river clear
         if (Math.abs(tx + 145) < 24 && Math.abs(tz - 690) < 24) continue; // Keep temple clear
         let nearCamp = false;
@@ -3183,9 +3278,10 @@ export function initGame() {
       // Spatially Chunked Mossy Jungle Boulders (60% reduced)
       const rockGeo = new THREE.DodecahedronGeometry(1.45, 0);
       const rockCells = new Map();
-      for (let i = 0; i < 64; i++) {
-        const rx = -1380 + nextJHash() * 2760;
+      for (let i = 0; i < 52; i++) {
+        const rx = -1380 + nextJHash() * 1840;
         const rz = 400 + nextJHash() * 1840;
+        if (Math.abs(rz - 520) < 18 && rx > 25) continue;
         const rs = 0.7 + nextJHash() * 1.5;
         const rot = [nextJHash(), nextJHash(), nextJHash()];
         const key = `${Math.floor(rx / 300)}_${Math.floor(rz / 300)}`;
@@ -3432,6 +3528,956 @@ export function initGame() {
         maxY: 42,
       });
 
+      // -----------------------------------------------------------------------
+      // 4I. Ravi Canal River, Ellahabad GT Link Highway & Grand Highway Bridge
+      // -----------------------------------------------------------------------
+      const RAVI_RIVER = { minX: 485, maxX: 655, minZ: 355, maxZ: 1100 };
+      const ELLAHABAD_BOUNDS = { minX: 660, maxX: 1260, minZ: 380, maxZ: 980 };
+      const ELLAHABAD_BRIDGE = {
+        rampStartX: 450,
+        deckStartX: 486,
+        deckEndX: 664,
+        rampEndX: 700,
+        z: 520,
+        height: 7.4,
+        halfW: 7.4,
+      };
+
+      const ellahabadBridgeGroup = new THREE.Group();
+      worldGroup.add(ellahabadBridgeGroup);
+
+      // Dedicated aligned asphalt road materials for Ellahabad & GT Highway
+      const ellahabadRoadMatEW = new THREE.MeshStandardMaterial({
+        map: asphaltBaseTex.clone(),
+        roughness: 0.74,
+        metalness: 0.08,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      ellahabadRoadMatEW.map.needsUpdate = true;
+      ellahabadRoadMatEW.map.repeat.set(1, 24);
+
+      const ellahabadRoadMatNS = new THREE.MeshStandardMaterial({
+        map: asphaltBaseTex.clone(),
+        roughness: 0.74,
+        metalness: 0.08,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      ellahabadRoadMatNS.map.needsUpdate = true;
+      ellahabadRoadMatNS.map.repeat.set(1, 22);
+
+      // Ravi Canal River separating Jungle/Downtown from Ellahabad City
+      const raviCanal = new THREE.Mesh(
+        new THREE.PlaneGeometry(RAVI_RIVER.maxX - RAVI_RIVER.minX, RAVI_RIVER.maxZ - RAVI_RIVER.minZ),
+        riverMat
+      );
+      raviCanal.rotation.x = -Math.PI / 2;
+      raviCanal.position.set(
+        (RAVI_RIVER.minX + RAVI_RIVER.maxX) * 0.5,
+        0.032,
+        (RAVI_RIVER.minZ + RAVI_RIVER.maxZ) * 0.5
+      );
+      worldGroup.add(raviCanal);
+
+      const pakBrickTex = makePakBrickTexture();
+      pakBrickTex.repeat.set(4, 2);
+      const pakBrickMat = new THREE.MeshStandardMaterial({ map: pakBrickTex, roughness: 0.88 });
+      const canalSandMat = new THREE.MeshStandardMaterial({ color: 0xc2a378, roughness: 0.94 });
+
+      // Canal brick embankments flanking Ravi River
+      [RAVI_RIVER.minX - 2, RAVI_RIVER.maxX + 2].forEach((bx) => {
+        const bank = new THREE.Mesh(
+          new THREE.BoxGeometry(6, 0.45, RAVI_RIVER.maxZ - RAVI_RIVER.minZ),
+          canalSandMat
+        );
+        bank.position.set(bx, 0.22, (RAVI_RIVER.minZ + RAVI_RIVER.maxZ) * 0.5);
+        bank.receiveShadow = true;
+        worldGroup.add(bank);
+      });
+
+      // GT Link Highway (Jungle Trailhead X=40 -> Bridge Ramp X=450 at Z=520)
+      const ellahabadLinkHwy = new THREE.Mesh(new THREE.PlaneGeometry(14, 412), ellahabadRoadMatEW);
+      ellahabadLinkHwy.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+      ellahabadLinkHwy.position.set(245, 0.048, ELLAHABAD_BRIDGE.z);
+      ellahabadLinkHwy.receiveShadow = true;
+      worldGroup.add(ellahabadLinkHwy);
+
+      // Highway Junction Directional Sign at Trailhead (X=58, Z=509)
+      const hwySignGroup = new THREE.Group();
+      const hwySignTex = makeUrduEnglishSignTexture(
+        'الہ آباد سٹی ⇦',
+        'ELLAHABAD CITY  -->',
+        '#065f46',
+        '#facc15',
+        '#ffffff'
+      );
+      const hwyPost = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 4.6, 8), steelMat);
+      hwyPost.position.set(58, 2.3, 509);
+      const hwyBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(5.6, 1.8, 0.22),
+        new THREE.MeshStandardMaterial({ map: hwySignTex, roughness: 0.4 })
+      );
+      hwyBoard.position.set(58, 4.6, 509);
+      hwySignGroup.add(hwyPost, hwyBoard);
+      worldGroup.add(hwySignGroup);
+      registerDistanceCull(hwySignGroup, 58, 509, 130, 0, false);
+
+      // Grand Ellahabad Highway Bridge (X=450..700, Z=520, Y=7.4m)
+      const eBridgeSpanLen = ELLAHABAD_BRIDGE.deckEndX - ELLAHABAD_BRIDGE.deckStartX;
+      const eBridgeMidX = (ELLAHABAD_BRIDGE.deckStartX + ELLAHABAD_BRIDGE.deckEndX) * 0.5;
+      const eBridgeMat = new THREE.MeshStandardMaterial({
+        map: asphaltBaseTex.clone(),
+        roughness: 0.72,
+        metalness: 0.08,
+      });
+      eBridgeMat.map.needsUpdate = true;
+      eBridgeMat.map.repeat.set(1, 18);
+
+      const eSpanDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(eBridgeSpanLen, 0.85, ELLAHABAD_BRIDGE.halfW * 2),
+        concreteMat
+      );
+      eSpanDeck.position.set(eBridgeMidX, ELLAHABAD_BRIDGE.height - 0.42, ELLAHABAD_BRIDGE.z);
+      eSpanDeck.castShadow = true;
+      eSpanDeck.receiveShadow = true;
+      ellahabadBridgeGroup.add(eSpanDeck);
+
+      const eSpanRoad = new THREE.Mesh(
+        new THREE.PlaneGeometry(ELLAHABAD_BRIDGE.halfW * 2 - 0.8, eBridgeSpanLen),
+        eBridgeMat
+      );
+      eSpanRoad.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+      eSpanRoad.position.set(eBridgeMidX, ELLAHABAD_BRIDGE.height + 0.04, ELLAHABAD_BRIDGE.z);
+      eSpanRoad.receiveShadow = true;
+      ellahabadBridgeGroup.add(eSpanRoad);
+
+      const eApproachLen = ELLAHABAD_BRIDGE.deckStartX - ELLAHABAD_BRIDGE.rampStartX;
+      const eApproachHyp = Math.hypot(eApproachLen, ELLAHABAD_BRIDGE.height);
+      const eApproachAng = Math.atan2(ELLAHABAD_BRIDGE.height, eApproachLen);
+
+      [-1, 1].forEach((sideSign) => {
+        const rampGrp = new THREE.Group();
+        const rMidX =
+          sideSign < 0
+            ? ELLAHABAD_BRIDGE.rampStartX + eApproachLen * 0.5
+            : ELLAHABAD_BRIDGE.deckEndX + eApproachLen * 0.5;
+        rampGrp.position.set(rMidX, ELLAHABAD_BRIDGE.height * 0.5, ELLAHABAD_BRIDGE.z);
+        rampGrp.rotation.z = -sideSign * eApproachAng;
+
+        const rBase = new THREE.Mesh(
+          new THREE.BoxGeometry(eApproachHyp, 0.8, ELLAHABAD_BRIDGE.halfW * 2),
+          concreteMat
+        );
+        rBase.position.y = -0.4;
+        rBase.receiveShadow = true;
+        rampGrp.add(rBase);
+
+        const rSurf = new THREE.Mesh(
+          new THREE.PlaneGeometry(ELLAHABAD_BRIDGE.halfW * 2 - 0.8, eApproachHyp),
+          eBridgeMat
+        );
+        rSurf.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+        rSurf.position.y = 0.04;
+        rSurf.receiveShadow = true;
+        rampGrp.add(rSurf);
+
+        [-ELLAHABAD_BRIDGE.halfW + 0.22, ELLAHABAD_BRIDGE.halfW - 0.22].forEach((rz) => {
+          const rRail = new THREE.Mesh(new THREE.BoxGeometry(eApproachHyp, 0.78, 0.28), steelMat);
+          rRail.position.set(0, 0.39, rz);
+          rampGrp.add(rRail);
+        });
+        ellahabadBridgeGroup.add(rampGrp);
+      });
+
+      // Emerald-Green Pakistani Steel Arches & Guardrails on Highway Bridge
+      const pakGreenBridgeMat = new THREE.MeshStandardMaterial({
+        color: 0x059669,
+        metalness: 0.55,
+        roughness: 0.32,
+      });
+      const lampBulbWarmMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xfbbf24,
+        emissiveIntensity: 1.9,
+        roughness: 0.2,
+      });
+      [-ELLAHABAD_BRIDGE.halfW + 0.22, ELLAHABAD_BRIDGE.halfW - 0.22].forEach((rz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(eBridgeSpanLen, 0.85, 0.3), steelMat);
+        rail.position.set(eBridgeMidX, ELLAHABAD_BRIDGE.height + 0.42, ELLAHABAD_BRIDGE.z + rz);
+        ellahabadBridgeGroup.add(rail);
+
+        // Twin emerald steel arches spanning the canal
+        [-44, 44].forEach((axOff) => {
+          const archPts = [];
+          for (let s = 0; s <= 12; s++) {
+            const u = s / 12;
+            const lx = eBridgeMidX + axOff + (u - 0.5) * 76;
+            const ly = ELLAHABAD_BRIDGE.height + Math.sin(u * Math.PI) * 10.5;
+            archPts.push(new THREE.Vector3(lx, ly, ELLAHABAD_BRIDGE.z + rz));
+          }
+          const archGeo = new THREE.TubeGeometry(
+            new THREE.CatmullRomCurve3(archPts),
+            16,
+            0.34,
+            6,
+            false
+          );
+          ellahabadBridgeGroup.add(new THREE.Mesh(archGeo, pakGreenBridgeMat));
+        });
+      });
+
+      // Concrete Bridge Piers under deck (maxY < height so driving on deck is unobstructed)
+      [510, 552, 598, 640].forEach((px) => {
+        [-4.2, 4.2].forEach((pzOff) => {
+          const pier = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.05, 1.35, ELLAHABAD_BRIDGE.height - 0.5, 10),
+            concreteMat
+          );
+          pier.position.set(px, (ELLAHABAD_BRIDGE.height - 0.5) * 0.5, ELLAHABAD_BRIDGE.z + pzOff);
+          ellahabadBridgeGroup.add(pier);
+          colliders.push({
+            minX: px - 1.35,
+            maxX: px + 1.35,
+            minZ: ELLAHABAD_BRIDGE.z + pzOff - 1.35,
+            maxZ: ELLAHABAD_BRIDGE.z + pzOff + 1.35,
+            maxY: ELLAHABAD_BRIDGE.height - 0.6,
+          });
+        });
+
+        // Bridge sodium street lights along both parapets
+        [-ELLAHABAD_BRIDGE.halfW + 0.5, ELLAHABAD_BRIDGE.halfW - 0.5].forEach((lzOff) => {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 4.6, 6), steelMat);
+          pole.position.set(px, ELLAHABAD_BRIDGE.height + 2.3, ELLAHABAD_BRIDGE.z + lzOff);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 1.2), steelMat);
+          arm.position.set(
+            px,
+            ELLAHABAD_BRIDGE.height + 4.55,
+            ELLAHABAD_BRIDGE.z + lzOff - Math.sign(lzOff) * 0.55
+          );
+          const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.42), lampBulbWarmMat);
+          bulb.position.set(
+            px,
+            ELLAHABAD_BRIDGE.height + 4.46,
+            ELLAHABAD_BRIDGE.z + lzOff - Math.sign(lzOff) * 1.05
+          );
+          ellahabadBridgeGroup.add(pole, arm, bulb);
+        });
+      });
+
+      // Ellahabad City Welcome Portal Arch on east bridge exit (X = 702, Z = 520)
+      const welcomeGateTex = makeUrduEnglishSignTexture(
+        'خوش آمدید الہ آباد شہر',
+        'WELCOME TO ELLAHABAD CITY • PUNJAB',
+        '#064e3b',
+        '#facc15',
+        '#ffffff'
+      );
+      const welcomeMat = new THREE.MeshStandardMaterial({ map: welcomeGateTex, roughness: 0.36 });
+      const gateL = new THREE.Mesh(new THREE.BoxGeometry(1.6, 9.2, 1.6), pakBrickMat);
+      gateL.position.set(702, 4.6, ELLAHABAD_BRIDGE.z - 8.2);
+      const gateR = gateL.clone();
+      gateR.position.z = ELLAHABAD_BRIDGE.z + 8.2;
+      const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.0, 18.0), pakGreenBridgeMat);
+      gateBeam.position.set(702, 8.2, ELLAHABAD_BRIDGE.z);
+      const gateSignW = new THREE.Mesh(new THREE.PlaneGeometry(14.8, 2.6), welcomeMat);
+      gateSignW.rotation.y = -Math.PI / 2;
+      gateSignW.position.set(701.25, 8.2, ELLAHABAD_BRIDGE.z);
+      const gateSignE = new THREE.Mesh(new THREE.PlaneGeometry(14.8, 2.6), welcomeMat);
+      gateSignE.rotation.y = Math.PI / 2;
+      gateSignE.position.set(702.75, 8.2, ELLAHABAD_BRIDGE.z);
+      ellahabadBridgeGroup.add(gateL, gateR, gateBeam, gateSignW, gateSignE);
+      colliders.push(
+        { minX: 701.1, maxX: 702.9, minZ: 511.0, maxZ: 512.7, maxY: 9.5 },
+        { minX: 701.1, maxX: 702.9, minZ: 527.3, maxZ: 529.0, maxY: 9.5 }
+      );
+      registerDistanceCull(ellahabadBridgeGroup, 580, 520, 260, 0, false);
+
+      // -----------------------------------------------------------------------
+      // 4J. Ellahabad City — Realistic Pakistani Punjabi Town (X=660..1260, Z=380..980)
+      //     Main Roads, Brick Galiyan, Mohalla Brick Houses & Rooftops,
+      //     Bustling Main Bazaar (Urdu/English Signs + Sabzi/Fruit Stalls),
+      //     Street Lights & Two Mosques with Minarets (Spatially Culled!)
+      // -----------------------------------------------------------------------
+      const ellahabadGroup = new THREE.Group();
+      worldGroup.add(ellahabadGroup);
+
+      // Town Ground (sandy Punjabi earth)
+      const eGroundTex = makeEllahabadGroundTexture();
+      eGroundTex.repeat.set(38, 38);
+      const eGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(
+          ELLAHABAD_BOUNDS.maxX - ELLAHABAD_BOUNDS.minX,
+          ELLAHABAD_BOUNDS.maxZ - ELLAHABAD_BOUNDS.minZ
+        ),
+        new THREE.MeshStandardMaterial({ map: eGroundTex, roughness: 0.94 })
+      );
+      eGround.rotation.x = -Math.PI / 2;
+      eGround.position.set(
+        (ELLAHABAD_BOUNDS.minX + ELLAHABAD_BOUNDS.maxX) * 0.5,
+        0.026,
+        (ELLAHABAD_BOUNDS.minZ + ELLAHABAD_BOUNDS.maxZ) * 0.5
+      );
+      eGround.receiveShadow = true;
+      ellahabadGroup.add(eGround);
+
+      // Main Asphalt Roads in Ellahabad
+      const eMainRoads = [
+        { dir: 'EW', x: 960, z: 520, len: 530, w: 14 }, // Main Bazaar Road (from Bridge Exit X=695..1225)
+        { dir: 'EW', x: 965, z: 420, len: 490, w: 10 }, // North Link Road
+        { dir: 'EW', x: 965, z: 820, len: 490, w: 12 }, // South Mohalla Road
+        { dir: 'NS', x: 760, z: 678, len: 525, w: 12 }, // West Canal Road
+        { dir: 'NS', x: 960, z: 678, len: 525, w: 12 }, // Masjid Chowk Road
+        { dir: 'NS', x: 1160, z: 678, len: 525, w: 12 }, // East Bypass Road
+      ];
+      eMainRoads.forEach((rd) => {
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(rd.w, rd.len),
+          rd.dir === 'EW' ? ellahabadRoadMatEW : ellahabadRoadMatNS
+        );
+        if (rd.dir === 'EW') {
+          mesh.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+        } else {
+          mesh.rotation.x = -Math.PI / 2;
+        }
+        mesh.position.set(rd.x, rd.dir === 'EW' ? 0.044 : 0.041, rd.z);
+        mesh.receiveShadow = true;
+        ellahabadGroup.add(mesh);
+      });
+
+      // Narrow Herringbone Brick Streets (Galiyan)
+      const galiTexEW = makeGaliBrickTexture();
+      galiTexEW.repeat.set(2, 34);
+      const galiMatEW = new THREE.MeshStandardMaterial({
+        map: galiTexEW,
+        roughness: 0.9,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const galiTexNS = makeGaliBrickTexture();
+      galiTexNS.repeat.set(2, 26);
+      const galiMatNS = new THREE.MeshStandardMaterial({
+        map: galiTexNS,
+        roughness: 0.9,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+
+      const eGaliList = [
+        // Central Mohalla NS Galiyan (Z=527..814)
+        { dir: 'NS', x: 830, z: 670.5, len: 287, w: 5.4 },
+        { dir: 'NS', x: 895, z: 670.5, len: 287, w: 5.4 },
+        { dir: 'NS', x: 1030, z: 670.5, len: 287, w: 5.4 },
+        { dir: 'NS', x: 1095, z: 670.5, len: 287, w: 5.4 },
+        // North Mohalla NS Galiyan (Z=425..513)
+        { dir: 'NS', x: 830, z: 469, len: 88, w: 5.4 },
+        { dir: 'NS', x: 1060, z: 469, len: 88, w: 5.4 },
+        // South Mohalla NS Galiyan (Z=826..940)
+        { dir: 'NS', x: 820, z: 883, len: 114, w: 5.4 },
+        { dir: 'NS', x: 905, z: 883, len: 114, w: 5.4 },
+        { dir: 'NS', x: 1060, z: 883, len: 114, w: 5.4 },
+        // EW Galiyan
+        { dir: 'EW', x: 960, z: 620, len: 388, w: 5.4 },
+        { dir: 'EW', x: 960, z: 720, len: 388, w: 5.4 },
+        { dir: 'EW', x: 826, z: 470, len: 120, w: 5.4 }, // West of Jamia Masjid
+        { dir: 'EW', x: 1060, z: 470, len: 188, w: 5.4 }, // East of Masjid Chowk
+        { dir: 'EW', x: 960, z: 895, len: 388, w: 5.4 },
+      ];
+      eGaliList.forEach((gl) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(gl.w, gl.len),
+          gl.dir === 'EW' ? galiMatEW : galiMatNS
+        );
+        if (gl.dir === 'EW') {
+          m.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+        } else {
+          m.rotation.x = -Math.PI / 2;
+        }
+        m.position.set(gl.x, 0.048, gl.z);
+        m.receiveShadow = true;
+        ellahabadGroup.add(m);
+      });
+
+      // Shared Punjabi Architecture Materials
+      const pakPlasterMats = [
+        pakBrickMat,
+        new THREE.MeshStandardMaterial({ color: 0xe6d3b3, roughness: 0.88 }), // Warm sandstone
+        new THREE.MeshStandardMaterial({ color: 0xd99b7e, roughness: 0.88 }), // Terracotta lime
+        new THREE.MeshStandardMaterial({ color: 0xcbe2d4, roughness: 0.86 }), // Mint mohalla plaster
+        new THREE.MeshStandardMaterial({ color: 0xebd79c, roughness: 0.88 }), // Ochre yellow
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.84 }), // Whitewashed brick
+      ];
+      const pakRoofMat = new THREE.MeshStandardMaterial({ color: 0x948979, roughness: 0.92 });
+      const pakWoodDoorMat = new THREE.MeshStandardMaterial({ color: 0x5c361a, roughness: 0.85 });
+      const pakWindowMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+      const pakTankBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 });
+      const pakTankWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 });
+      const pakDomeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32 });
+      const pakDomeGreenMat = new THREE.MeshStandardMaterial({
+        color: 0x059669,
+        roughness: 0.34,
+        metalness: 0.15,
+      });
+      const pakGoldTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        metalness: 0.85,
+        roughness: 0.22,
+      });
+
+      // Spatial Chunk Registry for Ellahabad Mohalla Houses & Street Lights
+      const ellahabadChunks = new Map();
+      const getEllahabadChunk = (wx, wz) => {
+        const cx = Math.floor(wx / 160) * 160 + 80;
+        const cz = Math.floor(wz / 160) * 160 + 80;
+        const key = `${cx}_${cz}`;
+        if (!ellahabadChunks.has(key)) {
+          const g = new THREE.Group();
+          ellahabadGroup.add(g);
+          ellahabadChunks.set(key, { group: g, cx, cz });
+        }
+        return ellahabadChunks.get(key).group;
+      };
+
+      function createMohallaHouse(cx, cz, w, d, h, styleIdx, facing = 1) {
+        const chunk = getEllahabadChunk(cx, cz);
+        const wallMat = pakPlasterMats[styleIdx % pakPlasterMats.length];
+        const hg = new THREE.Group();
+        hg.position.set(cx, 0.04, cz);
+
+        // Main Brick/Plaster Block
+        const body = new THREE.Mesh(sharedUnitBox, wallMat);
+        body.scale.set(w, h, d);
+        body.position.y = h * 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        hg.add(body);
+
+        // Flat Punjabi Rooftop Slab + Parapet Walls
+        const roof = new THREE.Mesh(sharedUnitBox, pakRoofMat);
+        roof.scale.set(w + 0.3, 0.22, d + 0.3);
+        roof.position.y = h + 0.1;
+        hg.add(roof);
+
+        const paraH = 0.82;
+        [
+          [w + 0.3, paraH, 0.26, 0, h + paraH * 0.5, d * 0.5],
+          [w + 0.3, paraH, 0.26, 0, h + paraH * 0.5, -d * 0.5],
+          [0.26, paraH, d, -w * 0.5, h + paraH * 0.5, 0],
+          [0.26, paraH, d, w * 0.5, h + paraH * 0.5, 0],
+        ].forEach(([pw, ph, pd, px, py, pz]) => {
+          const p = new THREE.Mesh(sharedUnitBox, pakBrickMat);
+          p.scale.set(pw, ph, pd);
+          p.position.set(px, py, pz);
+          hg.add(p);
+        });
+
+        // Rooftop Mumty (Stairwell Cabin) + Overhead Water Tank
+        const mumty = new THREE.Mesh(sharedUnitBox, wallMat);
+        mumty.scale.set(Math.min(3.2, w * 0.3), 2.1, Math.min(3.0, d * 0.32));
+        mumty.position.set(-w * 0.24, h + 1.05, -d * 0.22);
+        hg.add(mumty);
+
+        const tank = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.68, 1.35, 10),
+          styleIdx % 2 === 0 ? pakTankBlueMat : pakTankWhiteMat
+        );
+        tank.position.set(w * 0.22, h + 0.9, d * 0.18);
+        hg.add(tank);
+
+        // Front Chajja Balcony Ledge, Wooden Door & Windows
+        const fz = facing * (d * 0.5 + 0.06);
+        const door = new THREE.Mesh(sharedUnitBox, pakWoodDoorMat);
+        door.scale.set(1.35, 2.25, 0.12);
+        door.position.set(0, 1.12, fz);
+        hg.add(door);
+
+        [-w * 0.28, w * 0.28].forEach((wxOff) => {
+          const win = new THREE.Mesh(sharedUnitBox, pakWindowMat);
+          win.scale.set(1.1, 1.15, 0.12);
+          win.position.set(wxOff, h > 5.5 ? h - 2.1 : 2.1, fz);
+          hg.add(win);
+        });
+
+        if (h > 5.5) {
+          const chajja = new THREE.Mesh(sharedUnitBox, concreteMat);
+          chajja.scale.set(w * 0.65, 0.2, 1.0);
+          chajja.position.set(0, 3.6, facing * (d * 0.5 + 0.5));
+          hg.add(chajja);
+        }
+
+        chunk.add(hg);
+        colliders.push({
+          minX: cx - w * 0.5,
+          maxX: cx + w * 0.5,
+          minZ: cz - d * 0.5,
+          maxZ: cz + d * 0.5,
+          maxY: h + 2.5,
+        });
+      }
+
+      // Populate Authentic Mohalla Brick Houses across all sub-blocks (clean of Galiyan!)
+      const mohallaLotCols = [
+        { x: 786, w: 14 },
+        { x: 810, w: 14 },
+        { x: 851, w: 13 },
+        { x: 874, w: 13 },
+        { x: 915, w: 13 },
+        { x: 938, w: 13 },
+        { x: 984, w: 14 },
+        { x: 1009, w: 14 },
+        { x: 1050, w: 13 },
+        { x: 1074, w: 13 },
+        { x: 1115, w: 13 },
+        { x: 1138, w: 13 },
+      ];
+      const mohallaRows = [
+        { z: 572, d: 16, facing: 1 },
+        { z: 600, d: 15, facing: -1 },
+        { z: 646, d: 15, facing: 1 },
+        { z: 694, d: 15, facing: -1 },
+        { z: 746, d: 15, facing: 1 },
+        { z: 792, d: 15, facing: -1 },
+      ];
+      mohallaRows.forEach((row, rIdx) => {
+        mohallaLotCols.forEach((col, cIdx) => {
+          const idx = rIdx * 13 + cIdx;
+          const h = idx % 3 === 0 ? 7.6 : idx % 2 === 0 ? 6.4 : 4.4; // 1 & 2 story brick houses
+          createMohallaHouse(col.x, row.z, col.w, row.d, h, idx, row.facing);
+        });
+      });
+
+      // North & South Mohalla Houses (skipping Grand Jamia Masjid & Noorani Masjid)
+      [
+        { x: 786, z: 446, w: 14, d: 15, h: 6.4, f: 1 },
+        { x: 810, z: 446, w: 14, d: 15, h: 4.5, f: 1 },
+        { x: 858, z: 446, w: 15, d: 15, h: 6.8, f: 1 },
+        { x: 790, z: 492, w: 16, d: 13, h: 6.2, f: 1 },
+        { x: 814, z: 492, w: 13, d: 13, h: 4.5, f: 1 },
+        { x: 995, z: 446, w: 16, d: 15, h: 7.2, f: 1 },
+        { x: 1028, z: 446, w: 16, d: 15, h: 4.6, f: 1 },
+        { x: 1094, z: 446, w: 16, d: 15, h: 6.5, f: 1 },
+        { x: 1128, z: 446, w: 16, d: 15, h: 7.4, f: 1 },
+        // South Mohalla rows
+        { x: 786, z: 856, w: 14, d: 16, h: 6.2, f: -1 },
+        { x: 932, z: 856, w: 14, d: 16, h: 7.1, f: -1 },
+        { x: 992, z: 856, w: 15, d: 16, h: 4.5, f: -1 },
+        { x: 1025, z: 856, w: 15, d: 16, h: 6.6, f: -1 },
+        { x: 1096, z: 856, w: 16, d: 16, h: 7.4, f: -1 },
+        { x: 1130, z: 856, w: 16, d: 16, h: 4.8, f: -1 },
+        { x: 786, z: 922, w: 14, d: 15, h: 4.6, f: -1 },
+        { x: 862, z: 922, w: 16, d: 15, h: 6.8, f: -1 },
+        { x: 932, z: 922, w: 14, d: 15, h: 6.2, f: -1 },
+        { x: 998, z: 922, w: 16, d: 15, h: 7.2, f: -1 },
+        { x: 1096, z: 922, w: 16, d: 15, h: 4.6, f: -1 },
+        { x: 1130, z: 922, w: 16, d: 15, h: 6.5, f: -1 },
+      ].forEach((mh, idx) => createMohallaHouse(mh.x, mh.z, mh.w, mh.d, mh.h, idx + 2, mh.f));
+
+      // -----------------------------------------------------------------------
+      // Bustling Main Bazaar (Z = 520, X = 776..1142) — Shops, Urdu/English
+      // Signboards, Awnings, Festive Bunting & 10 Vegetable/Fruit Stalls
+      // -----------------------------------------------------------------------
+      const bazaarGroup = new THREE.Group();
+      ellahabadGroup.add(bazaarGroup);
+
+      const bazaarShopCatalog = [
+        { urdu: 'الرحیم کریانہ سٹور', eng: 'AL-RAHIM KARYANA', bg: '#065f46', bd: '#facc15', awn: 0x059669 },
+        { urdu: 'پنجاب بیکری اینڈ سویٹس', eng: 'PUNJAB SWEETS', bg: '#991b1b', bd: '#fde047', awn: 0xdc2626 },
+        { urdu: 'مدینہ کپڑا ہاؤس', eng: 'MADINA CLOTH HOUSE', bg: '#1e3a8a', bd: '#38bdf8', awn: 0x2563eb },
+        { urdu: 'لاہور تکہ و چائے خانہ', eng: 'LAHORE CHAI & TIKKA', bg: '#7c2d12', bd: '#fb923c', awn: 0xea580c },
+        { urdu: 'الحمد ٹیلرز اینڈ بوتیک', eng: 'AL-HAMD TAILORS', bg: '#581c87', bd: '#e879f9', awn: 0x9333ea },
+        { urdu: 'نور میڈیکل سٹور', eng: 'NOOR PHARMACY', bg: '#0f766e', bd: '#5eead4', awn: 0x0d9488 },
+        { urdu: 'پنجاب پھل و سبزی منڈی', eng: 'SABZI & FRUIT MANDI', bg: '#3f6212', bd: '#bef264', awn: 0x65a30d },
+        { urdu: 'بسم اللہ ہارڈویئر سٹور', eng: 'BISMILLAH HARDWARE', bg: '#334155', bd: '#fbbf24', awn: 0xd97706 },
+      ];
+      const bazaarSignMats = bazaarShopCatalog.map(
+        (s) =>
+          new THREE.MeshStandardMaterial({
+            map: makeUrduEnglishSignTexture(s.urdu, s.eng, s.bg, s.bd, '#ffffff'),
+            roughness: 0.42,
+          })
+      );
+      const bazaarShutterMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        metalness: 0.55,
+        roughness: 0.48,
+      });
+
+      // Bazaar shop segments positioned safely between all NS roads & galiyan
+      const bazaarShopXs = [
+        782, 796, 812, // block 766..827
+        848, 862, 876, // block 833..892
+        980, 996, 1012, // block 966..1027
+        1048, 1062, 1076, // block 1033..1092
+        1112, 1126, 1140, // block 1098..1154
+      ];
+      bazaarShopXs.forEach((sx, sIdx) => {
+        // South Side Shops (Z = 537, facing North toward Main Bazaar Road Z=520)
+        // North Side Shops (Z = 503, facing South toward Main Bazaar Road Z=520)
+        [-1, 1].forEach((sideSign, rSide) => {
+          // Leave Jamia Masjid Chowk frontage (X=902..954 north side) open!
+          if (sideSign < 0 && sx > 898 && sx < 955) return;
+          const catIdx = (sIdx + rSide * 3) % bazaarShopCatalog.length;
+          const cat = bazaarShopCatalog[catIdx];
+          const sz = sideSign > 0 ? 537.5 : 502.5;
+          const faceZ = -sideSign;
+          const sg = new THREE.Group();
+          sg.position.set(sx, 0.04, sz);
+
+          const shopWall = new THREE.Mesh(sharedUnitBox, pakPlasterMats[(sIdx + rSide) % pakPlasterMats.length]);
+          shopWall.scale.set(11.6, 5.2, 9.6);
+          shopWall.position.y = 2.6;
+          shopWall.castShadow = true;
+          shopWall.receiveShadow = true;
+          sg.add(shopWall);
+
+          const shutter = new THREE.Mesh(sharedUnitBox, bazaarShutterMat);
+          shutter.scale.set(8.6, 2.7, 0.16);
+          shutter.position.set(0, 1.4, faceZ * 4.86);
+          sg.add(shutter);
+
+          const awningMat = new THREE.MeshStandardMaterial({ color: cat.awn, roughness: 0.72 });
+          const awning = new THREE.Mesh(sharedUnitBox, awningMat);
+          awning.scale.set(10.6, 0.22, 2.1);
+          awning.position.set(0, 3.05, faceZ * 5.75);
+          awning.rotation.x = faceZ * 0.22;
+          sg.add(awning);
+
+          const signboard = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.45), bazaarSignMats[catIdx]);
+          signboard.position.set(0, 4.35, faceZ * 4.92);
+          if (faceZ < 0) signboard.rotation.y = Math.PI;
+          sg.add(signboard);
+
+          // Parapet rooftop
+          const roofParapet = new THREE.Mesh(sharedUnitBox, pakBrickMat);
+          roofParapet.scale.set(11.8, 0.65, 9.8);
+          roofParapet.position.y = 5.45;
+          sg.add(roofParapet);
+
+          bazaarGroup.add(sg);
+          colliders.push({
+            minX: sx - 5.8,
+            maxX: sx + 5.8,
+            minZ: sz - 4.8,
+            maxZ: sz + 4.8,
+            maxY: 6.2,
+          });
+        });
+      });
+
+      // 10 Colorful Vegetable & Fruit Stalls (Sabzi/Fruit Rehri) along Bazaar Curbs
+      const produceMats = [
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 }), // Tomatoes/Apples
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7 }), // Kinnow Oranges
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.7 }), // Mangoes/Bananas
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 }), // Fresh Greens
+      ];
+      const umbrellaMats = [
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.75 }),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.75 }),
+      ];
+      const stallPlacements = [
+        { x: 786, z: 529.2 },
+        { x: 814, z: 510.8 },
+        { x: 852, z: 529.2 },
+        { x: 878, z: 510.8 },
+        { x: 918, z: 510.8 },
+        { x: 984, z: 529.2 },
+        { x: 1010, z: 510.8 },
+        { x: 1054, z: 529.2 },
+        { x: 1078, z: 510.8 },
+        { x: 1124, z: 529.2 },
+      ];
+      stallPlacements.forEach((sp, idx) => {
+        const stg = new THREE.Group();
+        stg.position.set(sp.x, 0.04, sp.z);
+
+        const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 1.7), pakWoodDoorMat);
+        cartDeck.position.y = 0.85;
+        stg.add(cartDeck);
+
+        [-1.1, 1.1].forEach((wx) => {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 10), tireMat);
+          wh.rotation.x = Math.PI / 2;
+          wh.position.set(wx, 0.42, 0.85);
+          stg.add(wh);
+        });
+
+        // Piled Fruit/Vegetable Crates
+        [-1.0, 0, 1.0].forEach((px, pIdx) => {
+          const crate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.3, 1.1), pakWoodDoorMat);
+          crate.position.set(px, 1.1, 0);
+          const mound = new THREE.Mesh(
+            new THREE.SphereGeometry(0.38, 7, 6),
+            produceMats[(idx + pIdx) % produceMats.length]
+          );
+          mound.scale.set(1.15, 0.68, 1.25);
+          mound.position.set(px, 1.28, 0);
+          stg.add(crate, mound);
+        });
+
+        // Umbrella Canopy
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.75, 6), steelMat);
+        pole.position.y = 1.45;
+        const canopy = new THREE.Mesh(
+          new THREE.ConeGeometry(1.95, 0.72, 6),
+          umbrellaMats[idx % umbrellaMats.length]
+        );
+        canopy.position.y = 2.92;
+        stg.add(pole, canopy);
+
+        bazaarGroup.add(stg);
+        colliders.push({
+          minX: sp.x - 1.75,
+          maxX: sp.x + 1.75,
+          minZ: sp.z - 0.9,
+          maxZ: sp.z + 0.9,
+          maxY: 2.2,
+        });
+      });
+
+      // Overhead Festive Bazaar Bunting Flags crossing Main Bazaar Road (Y = 6.2m)
+      const buntingColors = [0x16a34a, 0xfacc15, 0xef4444, 0xf8fafc];
+      [796, 862, 926, 996, 1062, 1126].forEach((bx) => {
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 18, 5), carbonMat);
+        wire.rotation.x = Math.PI / 2;
+        wire.position.set(bx, 6.4, 520);
+        bazaarGroup.add(wire);
+        for (let f = -3; f <= 3; f++) {
+          const flag = new THREE.Mesh(
+            new THREE.ConeGeometry(0.34, 0.65, 3),
+            new THREE.MeshBasicMaterial({ color: buntingColors[(f + 6) % buntingColors.length] })
+          );
+          flag.rotation.x = Math.PI;
+          flag.position.set(bx, 6.08, 520 + f * 2.1);
+          bazaarGroup.add(flag);
+        }
+      });
+      registerDistanceCull(bazaarGroup, 960, 520, 235, 0, false);
+
+      // -----------------------------------------------------------------------
+      // Two Authentic Mosques with Domes & Minarets
+      // 1) Grand Jamia Masjid Ellahabad (X = 916, Z = 462)
+      // 2) Noorani Mohalla Masjid (X = 862, Z = 860)
+      // -----------------------------------------------------------------------
+      function buildMosque(cx, cz, scale = 1, includeCourtyard = true) {
+        const mg = new THREE.Group();
+        mg.position.set(cx, 0.04, cz);
+
+        const baseW = 34 * scale;
+        const baseD = 30 * scale;
+        // Marble & Brick Plinth Courtyard
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(baseW, 0.48, baseD), pakDomeWhiteMat);
+        plinth.position.y = 0.24;
+        plinth.receiveShadow = true;
+        mg.add(plinth);
+
+        if (includeCourtyard) {
+          // Courtyard Wuzu Ablution Water Pool
+          const poolRim = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.56, 6.2), pakDomeGreenMat);
+          poolRim.position.set(0, 0.52, 8.8);
+          const poolWater = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.58, 5.2), riverMat);
+          poolWater.position.set(0, 0.54, 8.8);
+          mg.add(poolRim, poolWater);
+
+          // Courtyard Gateway Facing South Main Bazaar
+          const gateBox = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.8, 2.2), pakDomeWhiteMat);
+          gateBox.position.set(0, 3.0, baseD * 0.5 - 1.2);
+          const gateArch = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.2, 2.4), pakDomeGreenMat);
+          gateArch.position.set(0, 2.4, baseD * 0.5 - 1.2);
+          const masjidSign = new THREE.Mesh(
+            new THREE.PlaneGeometry(7.6, 1.45),
+            new THREE.MeshStandardMaterial({
+              map: makeUrduEnglishSignTexture(
+                'جامع مسجد الہ آباد',
+                'GRAND JAMIA MASJID ELLAHABAD',
+                '#064e3b',
+                '#facc15',
+                '#ffffff'
+              ),
+              roughness: 0.35,
+            })
+          );
+          masjidSign.position.set(0, 5.1, baseD * 0.5 + 0.05);
+          mg.add(gateBox, gateArch, masjidSign);
+        }
+
+        // Main Prayer Hall
+        const hallW = 22 * scale;
+        const hallD = 12 * scale;
+        const hallH = 8.4 * scale;
+        const hallZ = includeCourtyard ? -5.5 * scale : -1.5 * scale;
+        const hall = new THREE.Mesh(new THREE.BoxGeometry(hallW, hallH, hallD), pakDomeWhiteMat);
+        hall.position.set(0, 0.48 + hallH * 0.5, hallZ);
+        hall.castShadow = true;
+        hall.receiveShadow = true;
+        mg.add(hall);
+
+        const trimBand = new THREE.Mesh(
+          new THREE.BoxGeometry(hallW + 0.3, 0.7 * scale, hallD + 0.3),
+          pakDomeGreenMat
+        );
+        trimBand.position.set(0, 0.48 + hallH - 0.35 * scale, hallZ);
+        mg.add(trimBand);
+
+        // Central Onion Dome + Side Domes + Golden Crescents
+        const addDome = (dx, dz, rad) => {
+          const drum = new THREE.Mesh(
+            new THREE.CylinderGeometry(rad * 0.88, rad * 0.94, rad * 0.65, 14),
+            pakDomeWhiteMat
+          );
+          drum.position.set(dx, 0.48 + hallH + rad * 0.32, dz);
+          const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(rad, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+            pakDomeWhiteMat
+          );
+          dome.scale.set(1, 1.18, 1);
+          dome.position.set(dx, 0.48 + hallH + rad * 0.55, dz);
+          dome.castShadow = true;
+          const spire = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.08 * scale, 0.14 * scale, rad * 0.65, 8),
+            pakGoldTrimMat
+          );
+          spire.position.set(dx, 0.48 + hallH + rad * 1.9, dz);
+          const crescent = new THREE.Mesh(
+            new THREE.TorusGeometry(0.46 * scale, 0.09 * scale, 6, 14, Math.PI * 1.4),
+            pakGoldTrimMat
+          );
+          crescent.rotation.z = Math.PI * 0.8;
+          crescent.position.set(dx, 0.48 + hallH + rad * 2.25, dz);
+          mg.add(drum, dome, spire, crescent);
+        };
+
+        addDome(0, hallZ, 4.4 * scale);
+        if (includeCourtyard) {
+          addDome(-6.6 * scale, hallZ, 2.3 * scale);
+          addDome(6.6 * scale, hallZ, 2.3 * scale);
+        }
+
+        // Tall Minarets (4 for Grand Jamia Masjid, 2 for Mohalla Masjid)
+        const minH = 19.5 * scale;
+        const minPositions = includeCourtyard
+          ? [
+              [-baseW * 0.44, -baseD * 0.44],
+              [baseW * 0.44, -baseD * 0.44],
+              [-baseW * 0.44, baseD * 0.44],
+              [baseW * 0.44, baseD * 0.44],
+            ]
+          : [
+              [-baseW * 0.42, baseD * 0.38],
+              [baseW * 0.42, baseD * 0.38],
+            ];
+        minPositions.forEach(([mx, mz]) => {
+          const base = new THREE.Mesh(
+            new THREE.BoxGeometry(2.4 * scale, 3.2 * scale, 2.4 * scale),
+            pakDomeGreenMat
+          );
+          base.position.set(mx, 0.48 + 1.6 * scale, mz);
+          const shaft = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.75 * scale, 1.05 * scale, minH, 10),
+            pakDomeWhiteMat
+          );
+          shaft.position.set(mx, 0.48 + minH * 0.5, mz);
+          shaft.castShadow = true;
+          const balcony = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.4 * scale, 1.15 * scale, 0.7 * scale, 10),
+            pakDomeGreenMat
+          );
+          balcony.position.set(mx, 0.48 + minH * 0.74, mz);
+          const cupola = new THREE.Mesh(
+            new THREE.SphereGeometry(1.0 * scale, 10, 8),
+            pakDomeGreenMat
+          );
+          cupola.position.set(mx, 0.48 + minH + 0.5 * scale, mz);
+          const fin = new THREE.Mesh(
+            new THREE.ConeGeometry(0.16 * scale, 1.6 * scale, 6),
+            pakGoldTrimMat
+          );
+          fin.position.set(mx, 0.48 + minH + 1.7 * scale, mz);
+          mg.add(base, shaft, balcony, cupola, fin);
+        });
+
+        ellahabadGroup.add(mg);
+        registerDistanceCull(mg, cx, cz, 195, 0, false);
+        colliders.push({
+          minX: cx - hallW * 0.5,
+          maxX: cx + hallW * 0.5,
+          minZ: cz + hallZ - hallD * 0.5,
+          maxZ: cz + hallZ + hallD * 0.5,
+          maxY: hallH + 8,
+        });
+      }
+
+      buildMosque(916, 462, 1.05, true); // Grand Jamia Masjid Ellahabad
+      buildMosque(862, 860, 0.72, false); // Noorani Mohalla Masjid
+
+      // Ellahabad Street Lights along Main Bazaar, Canal Road, Masjid Chowk & Mohalla Ave
+      const eStreetLightPositions = [
+        { x: 744, z: 511, r: 0 },
+        { x: 800, z: 529, r: Math.PI },
+        { x: 862, z: 511, r: 0 },
+        { x: 924, z: 529, r: Math.PI },
+        { x: 996, z: 511, r: 0 },
+        { x: 1062, z: 529, r: Math.PI },
+        { x: 1124, z: 511, r: 0 },
+        { x: 752, z: 600, r: -Math.PI / 2 },
+        { x: 752, z: 720, r: -Math.PI / 2 },
+        { x: 952, z: 600, r: -Math.PI / 2 },
+        { x: 952, z: 720, r: -Math.PI / 2 },
+        { x: 820, z: 812, r: 0 },
+        { x: 910, z: 828, r: Math.PI },
+        { x: 1020, z: 812, r: 0 },
+        { x: 1110, z: 828, r: Math.PI },
+      ];
+      eStreetLightPositions.forEach((sl) => {
+        const chunk = getEllahabadChunk(sl.x, sl.z);
+        const lg = new THREE.Group();
+        lg.position.set(sl.x, 0.04, sl.z);
+        lg.rotation.y = sl.r;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 6.0, 6), steelMat);
+        pole.position.y = 3.0;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.4), steelMat);
+        arm.position.set(0, 5.9, 0.65);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.48), lampBulbWarmMat);
+        bulb.position.set(0, 5.78, 1.25);
+        lg.add(pole, arm, bulb);
+        chunk.add(lg);
+      });
+
+      // Shade Neem & Date-Palm Trees around Ellahabad Canal Perimeter
+      const eTreeChunk = new THREE.Group();
+      ellahabadGroup.add(eTreeChunk);
+      [
+        { x: 734, z: 450 },
+        { x: 734, z: 585 },
+        { x: 734, z: 690 },
+        { x: 734, z: 790 },
+        { x: 734, z: 890 },
+        { x: 1185, z: 460 },
+        { x: 1185, z: 580 },
+        { x: 1185, z: 700 },
+        { x: 1185, z: 840 },
+        { x: 950, z: 486 },
+        { x: 882, z: 486 },
+      ].forEach((et) => {
+        const tr = new THREE.Mesh(trunkGeo, trunkMat);
+        tr.position.set(et.x, 0.04, et.z);
+        const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 0), pakDomeGreenMat);
+        cr.position.set(et.x, 4.4, et.z);
+        eTreeChunk.add(tr, cr);
+      });
+      registerDistanceCull(eTreeChunk, 950, 660, 290, 0, true);
+
+      // Register all Ellahabad Mohalla spatial chunks with distance culling
+      ellahabadChunks.forEach(({ group, cx, cz }) => {
+        registerDistanceCull(group, cx, cz, 145, 0, false);
+      });
+
       // =========================================================================
       // 5. Five Road Jump Ramps & 20 Glowing Golden Coins (City + Space)
       // =========================================================================
@@ -3529,6 +4575,10 @@ export function initGame() {
         { x: -1420, y: 1.5, z: -280 },
         { x: 40, y: 1.5, z: -1680 },
         { x: HARBOR_ISLAND.x, y: HARBOR_ISLAND.y + 1.5, z: HARBOR_ISLAND.z },
+        // 3 Ellahabad City Coins (Highway Bridge, Main Bazaar Chowk & Grand Jamia Masjid)
+        { x: 575, y: 8.6, z: 520 },
+        { x: 960, y: 1.35, z: 520 },
+        { x: 916, y: 1.65, z: 486 },
       ];
 
       const coinOuterGeo = new THREE.TorusGeometry(0.95, 0.22, 12, 28);
@@ -5156,6 +6206,137 @@ export function initGame() {
         return { root, body, wheels, tailMat, riderGroup };
       }
 
+      const rickshawGreenMat = new THREE.MeshStandardMaterial({
+        color: 0x059669,
+        metalness: 0.45,
+        roughness: 0.34,
+      });
+      const rickshawYellowMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.52,
+        metalness: 0.12,
+      });
+      const rickshawTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xe11d48,
+        roughness: 0.42,
+      });
+
+      function buildAutoRickshaw() {
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        body.rotation.order = 'YXZ';
+        root.add(body);
+
+        const rWheelR = 0.28;
+        const rTireGeo = new THREE.CylinderGeometry(rWheelR, rWheelR, 0.18, 16);
+        rTireGeo.rotateZ(Math.PI / 2);
+        const rRimGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.2, 10);
+        rRimGeo.rotateZ(Math.PI / 2);
+
+        const wheels = [];
+        [
+          { x: 0, z: -1.12, isFront: true },
+          { x: -0.72, z: 0.88, isFront: false },
+          { x: 0.72, z: 0.88, isFront: false },
+        ].forEach((wc) => {
+          const steerPivot = new THREE.Group();
+          steerPivot.position.set(wc.x, rWheelR, wc.z);
+          const spinGroup = new THREE.Group();
+          const tire = new THREE.Mesh(rTireGeo, tireMat);
+          tire.castShadow = true;
+          spinGroup.add(tire, new THREE.Mesh(rRimGeo, rimMat));
+          steerPivot.add(spinGroup);
+          root.add(steerPivot);
+          wheels.push({ steerPivot, spinGroup, isFront: wc.isFront });
+        });
+
+        // Lower green steel chassis & front nose shield
+        const floorPan = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.28, 2.35), rickshawGreenMat);
+        floorPan.position.set(0, 0.44, 0.08);
+        floorPan.castShadow = true;
+        const noseShield = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.88, 0.52), rickshawGreenMat);
+        noseShield.position.set(0, 0.78, -0.96);
+        noseShield.rotation.x = 0.14;
+        noseShield.castShadow = true;
+        const fender = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.54), rickshawYellowMat);
+        fender.position.set(0, 0.58, -1.16);
+        body.add(floorPan, noseShield, fender);
+
+        // Windshield frame + glass
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.54, 0.08), glassMat);
+        windshield.position.set(0, 1.38, -0.76);
+        windshield.rotation.x = 0.22;
+        body.add(windshield);
+
+        // Passenger rear bay + truck-art colorful rear stripe
+        const rearBay = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.76, 1.32), rickshawGreenMat);
+        rearBay.position.set(0, 0.82, 0.58);
+        rearBay.castShadow = true;
+        const artStripe = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.16, 0.12), rickshawTrimMat);
+        artStripe.position.set(0, 0.68, 1.22);
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.26, 0.56), carbonMat);
+        bench.position.set(0, 0.72, 0.78);
+        body.add(rearBay, artStripe, bench);
+
+        // Iconic Yellow Canvas Roof Canopy & Support Pillars
+        const canopyTop = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.18, 1.98), rickshawYellowMat);
+        canopyTop.position.set(0, 1.76, 0.22);
+        canopyTop.castShadow = true;
+        const canopyBack = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.66, 0.12), rickshawYellowMat);
+        canopyBack.position.set(0, 1.44, 1.18);
+        body.add(canopyTop, canopyBack);
+        [
+          [-0.66, -0.66],
+          [0.66, -0.66],
+          [-0.66, 1.14],
+          [0.66, 1.14],
+        ].forEach(([px, pz]) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 6), chromeMat);
+          post.position.set(px, 1.38, pz);
+          body.add(post);
+        });
+
+        // Headlight + Twin Tail Lights
+        const headLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 10), headlightMat);
+        headLamp.rotation.x = Math.PI / 2;
+        headLamp.position.set(0, 0.92, -1.24);
+        const tailMat = neonTailMat.clone();
+        [-0.52, 0.52].forEach((tx) => {
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.08), tailMat);
+          tl.position.set(tx, 0.54, 1.25);
+          body.add(tl);
+        });
+        body.add(headLamp);
+
+        // Driver Rider Group (hidden until player drives, supports custom face photo!)
+        const riderGroup = new THREE.Group();
+        const rTorso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.28), shirtMat);
+        rTorso.position.set(0, 1.05, -0.26);
+        const rHead = new THREE.Mesh(
+          new THREE.BoxGeometry(0.3, 0.32, 0.3),
+          customFaceActive ? headMultiMat : skinMat
+        );
+        rHead.position.set(0, 1.48, -0.26);
+        playerHeadMeshes.push(rHead);
+        const rHair = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.32), carbonMat);
+        rHair.position.set(0, 1.62, -0.25);
+        const rShades = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.06), carbonMat);
+        rShades.position.set(0, 1.5, -0.42);
+        rShades.visible = !customFaceActive;
+        playerShadesMeshes.push(rShades);
+        [-0.26, 0.26].forEach((sx) => {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.14), shirtMat);
+          arm.position.set(sx, 1.12, -0.48);
+          arm.rotation.x = 0.85;
+          riderGroup.add(arm);
+        });
+        riderGroup.add(rTorso, rHead, rHair, rShades);
+        riderGroup.visible = false;
+        body.add(riderGroup);
+
+        return { root, body, wheels, tailMat, riderGroup };
+      }
+
       const VEHICLE_SPECS = {
         car: {
           label: 'Sports Car',
@@ -5343,6 +6524,21 @@ export function initGame() {
           camHeight: 6.0,
           maxHp: 220,
         },
+        rickshaw: {
+          label: 'Auto Rickshaw',
+          maxSpeed: 32,
+          maxReverse: 11,
+          accel: 25,
+          turnRate: 3.35,
+          wheelRadius: 0.28,
+          radius: 1.18,
+          mass: 0.78,
+          camDist: 7.2,
+          camHeight: 3.2,
+          leanFactor: 0.16,
+          canDrift: true,
+          maxHp: 85,
+        },
       };
 
       const wreckFlameGeo = new THREE.ConeGeometry(0.65, 1.85, 7);
@@ -5385,6 +6581,7 @@ export function initGame() {
         else if (type === 'armytruck') model = buildArmyTruck();
         else if (type === 'bicycle') model = buildBicycle();
         else if (type === 'motorcycle') model = buildMotorcycle();
+        else if (type === 'rickshaw') model = buildAutoRickshaw();
         else model = buildCityBus();
 
         const wreckFireGroup = new THREE.Group();
@@ -5519,6 +6716,8 @@ export function initGame() {
         { x: 80, y: 0.16, z: -108.5, h: -Math.PI / 2 },
         { x: 189.5, y: 0.16, z: 40, h: 0 },
         { x: -189.5, y: 0.16, z: -120, h: Math.PI },
+        { x: 895, y: 0.16, z: 560, h: Math.PI },
+        { x: 1095, y: 0.16, z: 716, h: Math.PI / 2 },
       ].forEach((p) => createVehicleEntity('bicycle', p.x, p.y, p.z, p.h));
 
       [
@@ -5528,6 +6727,8 @@ export function initGame() {
         { x: 189.5, y: 0.16, z: -140, h: 0 },
         { x: -189.5, y: 0.16, z: 140, h: Math.PI },
         { x: 28, y: 0.16, z: 538, h: Math.PI },
+        { x: 830, y: 0.16, z: 542, h: 0 },
+        { x: 1030, y: 0.16, z: 625, h: -Math.PI / 2 },
       ].forEach((p) => createVehicleEntity('motorcycle', p.x, p.y, p.z, p.h));
 
       [
@@ -5535,6 +6736,14 @@ export function initGame() {
         { x: -30.0, y: 0.05, z: -62, h: Math.PI },
         { x: 190.0, y: 0.05, z: -18, h: 0 },
       ].forEach((p) => createVehicleEntity('bus', p.x, p.y, p.z, p.h));
+
+      // Local Ellahabad CNG Auto-Rickshaws parked at Canal Gate, Main Bazaar, Jamia Masjid & Mohalla
+      [
+        { x: 748, y: 0.06, z: 531, h: -Math.PI / 2 },
+        { x: 968, y: 0.06, z: 531, h: Math.PI / 2 },
+        { x: 944, y: 0.06, z: 494, h: Math.PI },
+        { x: 888, y: 0.06, z: 812, h: -Math.PI / 2 },
+      ].forEach((p) => createVehicleEntity('rickshaw', p.x, p.y, p.z, p.h));
 
       const contactShadow = new THREE.Mesh(
         new THREE.PlaneGeometry(3.4, 5.6),
@@ -5812,6 +7021,33 @@ export function initGame() {
             root.add(w);
             carWheels.push(w);
           });
+        } else if (variant === 'rickshaw') {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.78, 2.2), rickshawGreenMat);
+          base.position.set(0, 0.68, 0.08);
+          base.castShadow = true;
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.76, 0.45), rickshawGreenMat);
+          nose.position.set(0, 0.74, -0.92);
+          const hood = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.18, 1.88), rickshawYellowMat);
+          hood.position.set(0, 1.66, 0.18);
+          hood.castShadow = true;
+          const hoodBack = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.62, 0.12), rickshawYellowMat);
+          hoodBack.position.set(0, 1.35, 1.1);
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.48, 0.08), glassMat);
+          win.position.set(0, 1.34, -0.74);
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.14, 0.1), rickshawTrimMat);
+          stripe.position.set(0, 0.62, 1.16);
+          root.add(base, nose, hood, hoodBack, win, stripe);
+          [
+            [0, -1.04],
+            [-0.68, 0.84],
+            [0.68, 0.84],
+          ].forEach(([wx, wz]) => {
+            const w = new THREE.Mesh(trafficWheelGeo, tireMat);
+            w.scale.set(0.8, 0.82, 0.82);
+            w.position.set(wx, 0.28, wz);
+            root.add(w);
+            carWheels.push(w);
+          });
         } else {
           const body = new THREE.Mesh(trafficBodyGeo, bodyMat);
           body.position.y = 0.56;
@@ -5944,13 +7180,36 @@ export function initGame() {
           { x: -40 - laneOffset, z: 120 - laneOffset },
           { x: -200 + laneOffset, z: 120 - laneOffset },
         ],
+        // Loop 6: Ellahabad GT Highway & Canal Bridge Crossing <-> Main Bazaar
+        [
+          { x: 52, z: 520 + laneOffset },
+          { x: 760 - laneOffset, z: 520 + laneOffset },
+          { x: 760 - laneOffset, z: 820 - laneOffset },
+          { x: 960 - laneOffset, z: 820 - laneOffset },
+          { x: 960 - laneOffset, z: 520 - laneOffset },
+          { x: 52, z: 520 - laneOffset },
+        ],
+        // Loop 7: Ellahabad Main Bazaar & Mohalla Perimeter Ring
+        [
+          { x: 760 + laneOffset, z: 520 + laneOffset },
+          { x: 1160 - laneOffset, z: 520 + laneOffset },
+          { x: 1160 - laneOffset, z: 820 - laneOffset },
+          { x: 760 + laneOffset, z: 820 - laneOffset },
+        ],
+        // Loop 8: Ellahabad North Link & Jamia Masjid Bazaar Loop
+        [
+          { x: 760 + laneOffset, z: 420 + laneOffset },
+          { x: 1160 - laneOffset, z: 420 + laneOffset },
+          { x: 1160 - laneOffset, z: 520 - laneOffset },
+          { x: 760 + laneOffset, z: 520 - laneOffset },
+        ],
       ];
       const trafficColors = [0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xe2e8f0, 0x06b6d4, 0xf97316, 0xec4899];
       const trafficVariants = ['sedan', 'sedan', 'van', 'bus', 'moto', 'bike', 'sedan', 'van'];
 
       const trafficCars = [];
       for (let i = 0; i < 10; i++) {
-        const loop = trafficLoops[i % trafficLoops.length];
+        const loop = trafficLoops[i % 6];
         const wpIdx = i % loop.length;
         const nextIdx = (wpIdx + 1) % loop.length;
         const a = loop[wpIdx];
@@ -5968,6 +7227,7 @@ export function initGame() {
         trafficCars.push({
           ...visual,
           x,
+          y: 0.05,
           z,
           vx: 0,
           vz: 0,
@@ -5983,6 +7243,55 @@ export function initGame() {
           distSq: 0,
         });
       }
+
+      // 6 Local Ellahabad Traffic Vehicles (Auto-Rickshaws, Motorbikes, Bikes & Van — distance-culled!)
+      const ellahabadTrafficSpecs = [
+        { loopIdx: 6, wpIdx: 0, t: 0.55, variant: 'rickshaw', color: 0x059669 },
+        { loopIdx: 6, wpIdx: 4, t: 0.48, variant: 'moto', color: 0xdc2626 },
+        { loopIdx: 7, wpIdx: 0, t: 0.32, variant: 'rickshaw', color: 0x059669 },
+        { loopIdx: 7, wpIdx: 1, t: 0.65, variant: 'bike', color: 0x1e293b },
+        { loopIdx: 7, wpIdx: 2, t: 0.4, variant: 'rickshaw', color: 0x059669 },
+        { loopIdx: 8, wpIdx: 2, t: 0.52, variant: 'van', color: 0xf8fafc },
+      ];
+      ellahabadTrafficSpecs.forEach((es, idx) => {
+        const loop = trafficLoops[es.loopIdx];
+        const nextIdx = (es.wpIdx + 1) % loop.length;
+        const a = loop[es.wpIdx];
+        const b = loop[nextIdx];
+        const x = THREE.MathUtils.lerp(a.x, b.x, es.t);
+        const z = THREE.MathUtils.lerp(a.z, b.z, es.t);
+        const startY = sampleGroundBridgeRamp(x, z, 8.0).surfaceY;
+        const heading = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+        const visual = buildTrafficVehicleMesh(es.color, es.variant);
+        visual.root.position.set(x, startY, z);
+        visual.root.rotation.y = heading;
+        const spd =
+          es.variant === 'bike'
+            ? 8.0
+            : es.variant === 'rickshaw'
+            ? 12.5
+            : es.variant === 'moto'
+            ? 17.5
+            : 13.5;
+        trafficCars.push({
+          ...visual,
+          x,
+          y: startY,
+          z,
+          vx: 0,
+          vz: 0,
+          heading,
+          speed: spd + (idx % 2) * 1.2,
+          loop,
+          targetWp: nextIdx,
+          wheelSpin: 0,
+          hp: es.variant === 'bike' ? 2 : 3,
+          maxHp: es.variant === 'bike' ? 2 : 3,
+          disabledTimer: 0,
+          active: true,
+          distSq: 0,
+        });
+      });
       const trafficIndices = trafficCars.map((_, idx) => idx);
 
       // Create 4 Police Interceptor Cruisers (hidden until wanted stars trigger)
@@ -6068,6 +7377,17 @@ export function initGame() {
         { x: 136, z: -22, ax: 'z', span: 50 },
         { x: -24, z: 136, ax: 'x', span: 42 },
         { x: 24, z: -136, ax: 'x', span: 42 },
+        // Ellahabad Bazaar & Mohalla Galiyan Pedestrians
+        { x: 805, z: 528.2, ax: 'x', span: 28 },
+        { x: 870, z: 511.6, ax: 'x', span: 28 },
+        { x: 942, z: 505.0, ax: 'x', span: 26 },
+        { x: 1018, z: 528.2, ax: 'x', span: 30 },
+        { x: 1090, z: 511.6, ax: 'x', span: 28 },
+        { x: 830, z: 610, ax: 'z', span: 46 },
+        { x: 895, z: 710, ax: 'z', span: 48 },
+        { x: 1030, z: 660, ax: 'z', span: 44 },
+        { x: 930, z: 620, ax: 'x', span: 55 },
+        { x: 916, z: 484, ax: 'x', span: 16 },
       ];
       const pedestrians = PED_SPAWNS.map((ps, idx) => {
         const visual = buildCityPedestrianMesh(pedShirtMats[idx % pedShirtMats.length]);
@@ -8894,6 +10214,24 @@ export function initGame() {
           }
         }
 
+        // 7. Ellahabad Highway Bridge over Ravi Canal (Z = 520 ± 7.4, X = 450..700)
+        if (Math.abs(z - ELLAHABAD_BRIDGE.z) <= ELLAHABAD_BRIDGE.halfW) {
+          let eBridgeY = -1;
+          if (x >= ELLAHABAD_BRIDGE.deckStartX && x <= ELLAHABAD_BRIDGE.deckEndX) {
+            eBridgeY = ELLAHABAD_BRIDGE.height;
+          } else if (x >= ELLAHABAD_BRIDGE.rampStartX && x < ELLAHABAD_BRIDGE.deckStartX) {
+            const u = (x - ELLAHABAD_BRIDGE.rampStartX) / (ELLAHABAD_BRIDGE.deckStartX - ELLAHABAD_BRIDGE.rampStartX);
+            eBridgeY = 0.04 + (ELLAHABAD_BRIDGE.height - 0.04) * u;
+          } else if (x > ELLAHABAD_BRIDGE.deckEndX && x <= ELLAHABAD_BRIDGE.rampEndX) {
+            const u = (ELLAHABAD_BRIDGE.rampEndX - x) / (ELLAHABAD_BRIDGE.rampEndX - ELLAHABAD_BRIDGE.deckEndX);
+            eBridgeY = 0.04 + (ELLAHABAD_BRIDGE.height - 0.04) * u;
+          }
+          if (eBridgeY > 0 && currentY >= eBridgeY - 2.4) {
+            surfaceY = Math.max(surfaceY, eBridgeY);
+            onBridge = true;
+          }
+        }
+
         return { surfaceY, rampPitch, activeRamp, onBridge };
       }
 
@@ -10384,7 +11722,7 @@ export function initGame() {
             const fz = -Math.cos(tc.heading);
 
             let moveSpd = tc.speed;
-            if (activeVehicle && activeVehicle.y < 2.2) {
+            if (activeVehicle && Math.abs(activeVehicle.y - (tc.y || 0.05)) < 2.2) {
               const pdx = activeVehicle.x - tc.x;
               const pdz = activeVehicle.z - tc.z;
               if (pdx * fx + pdz * fz > 0 && Math.hypot(pdx, pdz) < 9.5) {
@@ -10396,7 +11734,11 @@ export function initGame() {
             tc.wheelSpin -= (moveSpd * dt) / 0.34;
           }
 
-          if (activeVehicle && !activeVehicle.spec.isTrain && activeVehicle.y < 2.5) {
+          if (
+            activeVehicle &&
+            !activeVehicle.spec.isTrain &&
+            Math.abs(activeVehicle.y - (tc.y || 0.05)) < 2.2
+          ) {
             const hitRad = activeVehicle.spec.radius + 1.45;
             const cdx = activeVehicle.x - tc.x;
             const cdz = activeVehicle.z - tc.z;
@@ -10434,7 +11776,9 @@ export function initGame() {
             }
           }
 
-          tc.root.position.set(tc.x, 0.05, tc.z);
+          const tcG = sampleGroundBridgeRamp(tc.x, tc.z, tc.y !== undefined ? tc.y : 0.05);
+          tc.y = tcG.surfaceY;
+          tc.root.position.set(tc.x, tc.y, tc.z);
           tc.root.rotation.y = tc.heading;
           tc.carWheels.forEach((w) => (w.rotation.x = tc.wheelSpin));
         }
@@ -11840,6 +13184,17 @@ export function initGame() {
         } else if (type === 'motorcycle') {
           ctx.fillStyle = '#fb7185';
           ctx.fillRect(-2, -4, 4, 8);
+        } else if (type === 'rickshaw') {
+          ctx.fillStyle = '#10b981';
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -4.5);
+          ctx.lineTo(3.2, 4);
+          ctx.lineTo(-3.2, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
         } else if (type === 'bus') {
           ctx.fillStyle = '#0ea5e9';
           ctx.fillRect(-2.8, -5, 5.6, 10);
@@ -11931,9 +13286,25 @@ export function initGame() {
             (JUNGLE_BOUNDS.maxZ - JUNGLE_BOUNDS.minZ) * scale
           );
           ctx.fillStyle = '#0e7490';
-          ctx.fillRect(toMapX(-710), toMapY(817), 1420 * scale, 36 * scale);
+          ctx.fillRect(toMapX(-710), toMapY(817), 1220 * scale, 36 * scale);
           ctx.fillStyle = '#94a3b8';
           ctx.fillRect(toMapX(-159), toMapY(676), 28 * scale, 28 * scale);
+
+          // Ravi Canal River & Ellahabad City Ground
+          ctx.fillStyle = '#5c4a35';
+          ctx.fillRect(
+            toMapX(ELLAHABAD_BOUNDS.minX),
+            toMapY(ELLAHABAD_BOUNDS.minZ),
+            (ELLAHABAD_BOUNDS.maxX - ELLAHABAD_BOUNDS.minX) * scale,
+            (ELLAHABAD_BOUNDS.maxZ - ELLAHABAD_BOUNDS.minZ) * scale
+          );
+          ctx.fillStyle = '#0e7490';
+          ctx.fillRect(
+            toMapX(RAVI_RIVER.minX),
+            toMapY(RAVI_RIVER.minZ),
+            (RAVI_RIVER.maxX - RAVI_RIVER.minX) * scale,
+            (RAVI_RIVER.maxZ - RAVI_RIVER.minZ) * scale
+          );
 
           // Building blocks
           ctx.fillStyle = '#2b3445';
@@ -11979,6 +13350,65 @@ export function initGame() {
             (SEA_BRIDGE.endX - SEA_BRIDGE.startX) * scale,
             SEA_BRIDGE.halfW * 2 * scale
           );
+
+          // Ellahabad GT Link Highway, Grand Canal Bridge, Main Bazaar Roads & Brick Galiyan
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(toMapX(40), toMapY(ELLAHABAD_BRIDGE.z) - roadPx * 0.5, 412 * scale, roadPx);
+          eMainRoads.forEach((rd) => {
+            if (rd.dir === 'EW') {
+              ctx.fillRect(
+                toMapX(rd.x - rd.len * 0.5),
+                toMapY(rd.z - rd.w * 0.5),
+                rd.len * scale,
+                rd.w * scale
+              );
+            } else {
+              ctx.fillRect(
+                toMapX(rd.x - rd.w * 0.5),
+                toMapY(rd.z - rd.len * 0.5),
+                rd.w * scale,
+                rd.len * scale
+              );
+            }
+          });
+          ctx.fillStyle = '#9a533c';
+          eGaliList.forEach((gl) => {
+            if (gl.dir === 'EW') {
+              ctx.fillRect(
+                toMapX(gl.x - gl.len * 0.5),
+                toMapY(gl.z - gl.w * 0.5),
+                gl.len * scale,
+                Math.max(1.4, gl.w * scale)
+              );
+            } else {
+              ctx.fillRect(
+                toMapX(gl.x - gl.w * 0.5),
+                toMapY(gl.z - gl.len * 0.5),
+                Math.max(1.4, gl.w * scale),
+                gl.len * scale
+              );
+            }
+          });
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(
+            toMapX(ELLAHABAD_BRIDGE.rampStartX),
+            toMapY(ELLAHABAD_BRIDGE.z - ELLAHABAD_BRIDGE.halfW),
+            (ELLAHABAD_BRIDGE.rampEndX - ELLAHABAD_BRIDGE.rampStartX) * scale,
+            ELLAHABAD_BRIDGE.halfW * 2 * scale
+          );
+          // Grand Jamia Masjid & Noorani Mohalla Masjid markers
+          [
+            { x: 916, z: 462, rad: 4.5 },
+            { x: 862, z: 860, rad: 3.3 },
+          ].forEach((mq) => {
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(toMapX(mq.x), toMapY(mq.z), mq.rad, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#059669';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          });
 
           // 2km Railway Track Loop
           const rx0 = toMapX(-RAIL_HALF);
@@ -12260,6 +13690,39 @@ export function initGame() {
                 if (jet.active && jet.disabledTimer <= 0) drawAirBlip(jet.x, jet.z, '#facc15');
               }
             }
+          }
+          // Ellahabad City Label (on-map when in radar range, or rim directional badge when distant)
+          const elX = toMapX(960);
+          const elY = toMapY(520);
+          const elDist = Math.hypot(elX - r, elY - r);
+          ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (elDist <= r - 12) {
+            ctx.fillStyle = 'rgba(6, 78, 59, 0.86)';
+            ctx.fillRect(elX - 28, elY - 19, 56, 14);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(elX - 28, elY - 19, 56, 14);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillText('Ellahabad', elX, elY - 12);
+          } else {
+            const eAng = Math.atan2(elY - r, elX - r);
+            const dotX = r + Math.cos(eAng) * (r - 8);
+            const dotY = r + Math.sin(eAng) * (r - 8);
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            const lblX = THREE.MathUtils.clamp(r + Math.cos(eAng) * (r - 27), 32, size - 32);
+            const lblY = THREE.MathUtils.clamp(r + Math.sin(eAng) * (r - 22), 14, size - 14);
+            ctx.fillStyle = 'rgba(6, 78, 59, 0.85)';
+            ctx.fillRect(lblX - 26, lblY - 7, 52, 14);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillText('Ellahabad', lblX, lblY);
           }
         }
 
